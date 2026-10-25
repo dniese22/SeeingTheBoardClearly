@@ -25,7 +25,29 @@ def index():
 
 # --- Metrics ---
 
-SCHEDULE_COLS = ["season", "home_team", "away_team", "home_score", "away_score", "spread_line", "total_line", "result"]
+EXCLUDED_SCHEDULE_COLS = {
+    "surface",
+    "wind",
+    "away_qb_id",
+    "home_qb_id",
+    "away_qb_name",
+    "home_qb_name",
+    "away_coach",
+    "home_coach",
+    "referee",
+    "stadium_id",
+    "stadium",
+}
+METRIC_REQUIRED_COLS = [
+    "season",
+    "home_team",
+    "away_team",
+    "home_score",
+    "away_score",
+    "spread_line",
+    "total_line",
+    "result",
+]
 
 METRIC_DEFINITIONS = {
     "win_pct": "Team win rate (straight up). Home uses result > 0; Away uses result < 0.",
@@ -38,11 +60,13 @@ METRIC_DEFINITIONS = {
 @lru_cache(maxsize=1)
 def _team_metrics(_hour: int) -> pl.DataFrame:
     """Per-season, per-team win/over/ATS rates for every season. Cached; `_hour` is the cache key."""
+    schedules = nfl.load_schedules(seasons=True)
+    schedule_cols = [column for column in schedules.columns if column not in EXCLUDED_SCHEDULE_COLS]
     games = (
-        nfl.load_schedules(seasons=True)
-        .select(SCHEDULE_COLS)
+        schedules.select(schedule_cols)
+        .drop_nulls(subset=METRIC_REQUIRED_COLS)
         .with_columns(pl.col("result").cast(pl.Float64, strict=False))
-        .drop_nulls()
+        .drop_nulls(subset=["result"])
     )
     over = pl.col("home_score") + pl.col("away_score") > pl.col("total_line")
     margin = pl.col("result") - pl.col("spread_line")  # >0 home covers, <0 away covers, 0 push

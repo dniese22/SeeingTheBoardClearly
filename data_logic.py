@@ -72,6 +72,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         *order_expressions,
         season=pl.col("season"),
         team=pl.col("home_team"),
+        venue=pl.lit("home"),
         win=pl.col("result_num") > 0,
         over_game=over_game,
         ats=pl.when(pl.col("result_num") == pl.col("spread_line"))
@@ -82,6 +83,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         *order_expressions,
         season=pl.col("season"),
         team=pl.col("away_team"),
+        venue=pl.lit("away"),
         win=pl.col("result_num") < 0,
         over_game=over_game,
         ats=pl.when(pl.col("result_num") == pl.col("spread_line"))
@@ -117,6 +119,12 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
             over_pct=pl.col("over_game").mean(),
             ats_pct=pl.col("ats").mean(),
             pushes=pl.col("ats").is_null().sum(),
+            home_win_pct=pl.col("win").filter(pl.col("venue") == "home").mean(),
+            home_over_pct=pl.col("over_game").filter(pl.col("venue") == "home").mean(),
+            home_ats_pct=pl.col("ats").filter(pl.col("venue") == "home").mean(),
+            away_win_pct=pl.col("win").filter(pl.col("venue") == "away").mean(),
+            away_over_pct=pl.col("over_game").filter(pl.col("venue") == "away").mean(),
+            away_ats_pct=pl.col("ats").filter(pl.col("venue") == "away").mean(),
         )
         .with_columns(cover_pct=pl.col("ats_pct"))
         .sort("season", "team")

@@ -4,6 +4,10 @@ const headerRow = document.getElementById("metricsHeaderRow");
 const tableTitle = document.getElementById("tableTitle");
 const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
+const teamLocationToggle = document.getElementById("teamLocationToggle");
+const overallLocationButton = document.getElementById("overallLocationButton");
+const homeLocationButton = document.getElementById("homeLocationButton");
+const awayLocationButton = document.getElementById("awayLocationButton");
 const gamesCard = document.getElementById("gamesCard");
 const teamControl = document.getElementById("teamControl");
 const seasonControl = document.getElementById("seasonControl");
@@ -37,6 +41,7 @@ let metrics = [];
 let seasons = [];
 let selectedTeam = "";
 let currentView = "percentages";
+let teamLocation = "overall";
 let highPercentageFilterEnabled = false;
 let requestVersion = 0;
 
@@ -176,7 +181,10 @@ function getMetricKeys(rows) {
   const keys = new Set();
   rows.forEach((row) => {
     Object.keys(row).forEach((key) => {
-      if (!isExcludedMetricKey(key)) {
+      if (
+        !isExcludedMetricKey(key) &&
+        !/^(home|away)_(win|over|ats)_pct$/.test(key)
+      ) {
         keys.add(key);
       }
     });
@@ -461,10 +469,23 @@ function updateViewUI() {
     : "Betting History";
   percentagesViewButton.setAttribute("aria-pressed", String(!futuresView));
   futuresViewButton.setAttribute("aria-pressed", String(futuresView));
-  gamesCard.hidden = futuresView;
+  gamesCard.hidden = false;
   teamControl.hidden = futuresView;
   seasonControl.hidden = futuresView;
+  teamLocationToggle.hidden = futuresView;
   seasonSelect.disabled = !futuresView && selectedTeam !== "";
+  overallLocationButton.setAttribute(
+    "aria-pressed",
+    String(teamLocation === "overall")
+  );
+  homeLocationButton.setAttribute(
+    "aria-pressed",
+    String(teamLocation === "home")
+  );
+  awayLocationButton.setAttribute(
+    "aria-pressed",
+    String(teamLocation === "away")
+  );
 }
 
 function populateSeasonDropdown() {
@@ -640,7 +661,7 @@ function getDisplayValue(row, column) {
   if (column.type === "team") {
     return getTeamName(row);
   }
-  const value = row[column.key];
+  const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {
     return formatPct(value);
   }
@@ -648,6 +669,17 @@ function getDisplayValue(row, column) {
     return "—";
   }
   return String(value);
+}
+
+function getMetricValue(row, key) {
+  if (
+    currentView === "percentages" &&
+    teamLocation !== "overall" &&
+    ["win_pct", "over_pct", "ats_pct"].includes(key)
+  ) {
+    return row[`${teamLocation}_${key}`];
+  }
+  return row[key];
 }
 
 function renderTable() {
@@ -689,7 +721,9 @@ function renderTable() {
       );
       cell.dataset.columnKey = column.key;
       if (percentageColumn) {
-        const percentage = getPercentageValue(data[column.key]);
+        const percentage = getPercentageValue(
+          getMetricValue(data, column.key)
+        );
         cell.dataset.metric = column.key;
         cell.dataset.colorable = String(column.type === "percentage");
         cell.dataset.percentage =
@@ -784,7 +818,16 @@ async function loadCurrentView() {
       if (version !== requestVersion || currentView !== view) {
         return;
       }
-      const seasonMetrics = await fetchMetrics(futures.season, null);
+      const full = await fetchMetrics(futures.season, null);
+      if (version !== requestVersion || currentView !== view) {
+        return;
+      }
+      setGamesBounds(full.maxGames);
+      const lastN = effectiveLastN();
+      const seasonMetrics =
+        lastN === null
+          ? full
+          : await fetchMetrics(futures.season, lastN);
       if (version !== requestVersion || currentView !== view) {
         return;
       }
@@ -792,7 +835,7 @@ async function loadCurrentView() {
       metrics = buildFuturesMetrics(futures.games, seasonMetrics.rows);
       renderTable();
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} matchups for week ${futures.week} using ${futures.season} statistics.`
+        ? `Loaded ${metrics.length} matchups for week ${futures.week} using ${futures.season}${describeWindow(lastN)} statistics.`
         : "No upcoming matchups found.";
       return;
     }
@@ -887,6 +930,16 @@ function handleToggleChange() {
   updateToggleUI();
   applyPercentageFilter();
 }
+
+function handleTeamLocationChange(location) {
+  if (teamLocation === location) {
+    return;
+  }
+  teamLocation = location;
+  updateViewUI();
+  renderTable();
+}
+
 teamSelect.addEventListener("change", handleTeamChange);
 seasonSelect.addEventListener("change", loadCurrentView);
 percentagesViewButton.addEventListener("click", () => {
@@ -894,6 +947,15 @@ percentagesViewButton.addEventListener("click", () => {
 });
 futuresViewButton.addEventListener("click", () => {
   handleViewChange("futures");
+});
+overallLocationButton.addEventListener("click", () => {
+  handleTeamLocationChange("overall");
+});
+homeLocationButton.addEventListener("click", () => {
+  handleTeamLocationChange("home");
+});
+awayLocationButton.addEventListener("click", () => {
+  handleTeamLocationChange("away");
 });
 lowerMarker.addEventListener("input", handleRiskChange);
 higherMarker.addEventListener("input", handleRiskChange);

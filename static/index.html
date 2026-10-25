@@ -134,18 +134,25 @@
         </div>
 
         <div class="table-controls">
-          <button
-            id="highPercentageToggle"
-            class="filter-toggle"
-            type="button"
-            aria-pressed="false"
-            title="Show only percentages at or above the Higher Than threshold"
-          >
-            <span class="toggle-indicator" aria-hidden="true"></span>
-            <span id="highPercentageToggleLabel">
-              Filter ≥ Higher Than: Off
-            </span>
-          </button>
+          <div class="history-filter-controls">
+            <button
+              id="highPercentageToggle"
+              class="filter-toggle"
+              type="button"
+              aria-pressed="false"
+              title="Show only percentages at or above the Higher Than threshold"
+            >
+              <span class="toggle-indicator" aria-hidden="true"></span>
+              <span id="highPercentageToggleLabel">
+                Filter ≥ Higher Than: Off
+              </span>
+            </button>
+            <div id="teamLocationToggle" class="view-toggle team-location-toggle" role="group" aria-label="Betting history team location" hidden>
+              <button id="overallLocationButton" type="button" aria-pressed="true">Overall</button>
+              <button id="homeLocationButton" type="button" aria-pressed="false">Home</button>
+              <button id="awayLocationButton" type="button" aria-pressed="false">Away</button>
+            </div>
+          </div>
 
           <div id="teamControl" class="season-control">
             <label for="teamSelect">Team:</label>

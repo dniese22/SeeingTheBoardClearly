@@ -198,6 +198,34 @@ h1 {
   gap: 8px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.table-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.history-filter-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.team-location-toggle {
+  gap: 4px;
+}
+
+.team-location-toggle button {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
 .table-title {
   margin: 0;
   font-size: 18px;
