@@ -226,6 +226,15 @@ h1 {
   font-size: 12px;
 }
 
+.value-mode-toggle {
+  gap: 4px;
+}
+
+.value-mode-toggle button {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
 .table-title {
   margin: 0;
   font-size: 18px;

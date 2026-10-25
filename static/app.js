@@ -8,6 +8,8 @@ const teamLocationToggle = document.getElementById("teamLocationToggle");
 const overallLocationButton = document.getElementById("overallLocationButton");
 const homeLocationButton = document.getElementById("homeLocationButton");
 const awayLocationButton = document.getElementById("awayLocationButton");
+const percentageModeButton = document.getElementById("percentageModeButton");
+const recordModeButton = document.getElementById("recordModeButton");
 const gamesCard = document.getElementById("gamesCard");
 const teamControl = document.getElementById("teamControl");
 const seasonControl = document.getElementById("seasonControl");
@@ -42,6 +44,7 @@ let seasons = [];
 let selectedTeam = "";
 let currentView = "percentages";
 let teamLocation = "overall";
+let metricDisplayMode = "percentage";
 let highPercentageFilterEnabled = false;
 let requestVersion = 0;
 
@@ -126,9 +129,9 @@ function formatColumnLabel(key) {
     Team: "Team",
     abbr: "Team",
     team_abbr: "Team",
-    win_pct: "Win%",
-    over_pct: "Over%",
-    ats_pct: "Cover ATS%",
+    win_pct: "Win",
+    over_pct: "Over",
+    ats_pct: "Cover ATS",
     cover_pct: "Cover Pct",
     cover_percent: "Cover Pct",
     cover_percentage: "Cover Pct",
@@ -183,7 +186,8 @@ function getMetricKeys(rows) {
     Object.keys(row).forEach((key) => {
       if (
         !isExcludedMetricKey(key) &&
-        !/^(home|away)_(win|over|ats)_pct$/.test(key)
+        !/^(home|away)_(win|over|ats)_pct$/.test(key) &&
+        !/_(?:wins|losses)$/.test(key)
       ) {
         keys.add(key);
       }
@@ -211,9 +215,9 @@ function getTableColumns() {
   if (currentView === "futures") {
     columns.push({ key: "matchup", label: "Matchup", type: "matchup" });
     columns.push(
-      { key: "win_pct", label: "Winning Team", type: "team-pick", teamKey: "winning_team" },
+      { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
       { key: "over_pct", label: formatColumnLabel("over_pct"), type: "percentage" },
-      { key: "ats_pct", label: "Covering Team", type: "team-pick", teamKey: "covering_team" }
+      { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" }
     );
   } else {
     if (selectedTeam) {
@@ -454,6 +458,11 @@ function buildFuturesMetrics(games, seasonRows) {
         : null;
     });
 
+    matchup.over_away_wins = awayStats?.over_wins ?? null;
+    matchup.over_away_losses = awayStats?.over_losses ?? null;
+    matchup.over_home_wins = homeStats?.over_wins ?? null;
+    matchup.over_home_losses = homeStats?.over_losses ?? null;
+
     return matchup;
   });
 }
@@ -485,6 +494,14 @@ function updateViewUI() {
   awayLocationButton.setAttribute(
     "aria-pressed",
     String(teamLocation === "away")
+  );
+  percentageModeButton.setAttribute(
+    "aria-pressed",
+    String(metricDisplayMode === "percentage")
+  );
+  recordModeButton.setAttribute(
+    "aria-pressed",
+    String(metricDisplayMode === "record")
   );
 }
 
@@ -635,6 +652,15 @@ function showAllColumns() {
   renderTable();
 }
 
+function handleMetricDisplayModeChange(mode) {
+  if (metricDisplayMode === mode) {
+    return;
+  }
+  metricDisplayMode = mode;
+  updateViewUI();
+  renderTable();
+}
+
 // ------------------------------
 // Table rendering
 // ------------------------------
@@ -663,12 +689,46 @@ function getDisplayValue(row, column) {
   }
   const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {
-    return formatPct(value);
+    return metricDisplayMode === "record"
+      ? formatMetricRecord(row, column.key)
+      : formatPct(value);
   }
   if (value === null || value === undefined || value === "") {
     return "—";
   }
   return String(value);
+}
+
+function formatMetricRecord(row, key) {
+  const metric = key.replace(/_pct$/, "");
+  if (currentView === "futures" && metric === "over") {
+    const awayRecord = formatRecord(
+      row.over_away_wins,
+      row.over_away_losses
+    );
+    const homeRecord = formatRecord(
+      row.over_home_wins,
+      row.over_home_losses
+    );
+    return `Away ${awayRecord} | Home ${homeRecord}`;
+  }
+  const prefix = teamLocation === "overall" ? "" : `${teamLocation}_`;
+  return formatRecord(
+    row[`${prefix}${metric}_wins`],
+    row[`${prefix}${metric}_losses`]
+  );
+}
+
+function formatRecord(wins, losses) {
+  if (
+    wins === null ||
+    wins === undefined ||
+    losses === null ||
+    losses === undefined
+  ) {
+    return "—";
+  }
+  return `${wins}-${losses}`;
 }
 
 function getMetricValue(row, key) {
@@ -956,6 +1016,12 @@ homeLocationButton.addEventListener("click", () => {
 });
 awayLocationButton.addEventListener("click", () => {
   handleTeamLocationChange("away");
+});
+percentageModeButton.addEventListener("click", () => {
+  handleMetricDisplayModeChange("percentage");
+});
+recordModeButton.addEventListener("click", () => {
+  handleMetricDisplayModeChange("record");
 });
 lowerMarker.addEventListener("input", handleRiskChange);
 higherMarker.addEventListener("input", handleRiskChange);
