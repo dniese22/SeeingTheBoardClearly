@@ -8,7 +8,8 @@ spread, and total odds for each team's next unplayed game. It writes
 `pullingFromRundown.csv` in the repository root, commits it, and also publishes
 the data to GitHub Pages at `/pullingFromRundown.csv`. The script additionally
 writes `pulled_data/pullingFromRundown.csv`; the FastAPI app also fetches lines
-at startup.
+at startup. The Rundown API integration and CSV export are implemented in
+`rundown_data.py`, which `main.py` calls.
 
 Before the scheduled workflow can run, add a replacement API key in the
 repository's **Settings → Secrets and variables → Actions → New repository
