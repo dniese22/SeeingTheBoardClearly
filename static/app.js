@@ -80,6 +80,11 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "cover_percentage",
   "games",
   "pushes",
+  "away_moneyline",
+  "home_moneyline",
+  "away_spread",
+  "home_spread",
+  "total_line",
 ]);
 
 // ------------------------------
@@ -406,7 +411,92 @@ async function fetchFutures() {
   return fetchJSON("/data/futures.json");
 }
 
-function buildFuturesMetrics(games, seasonRows) {
+async function fetchNFLBettingLines() {
+  const response = await fetch("./nflBettingLines.csv", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`NFL betting lines CSV: HTTP ${response.status}`);
+  }
+  const csv = await response.text();
+  const records = parseCSV(csv);
+  return new Map(
+    records
+      .filter((row) => row.away_team && row.home_team)
+      .map((row) => [
+        `${canonicalTeamCode(row.away_team)}@${canonicalTeamCode(row.home_team)}`,
+        row,
+      ])
+  );
+}
+
+function parseCSV(csv) {
+  const records = [];
+  let record = [];
+  let field = "";
+  let quoted = false;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const character = csv[index];
+    if (quoted) {
+      if (character === '"' && csv[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      record.push(field);
+      field = "";
+    } else if (character === "\n") {
+      record.push(field.replace(/\r$/, ""));
+      if (record.some((value) => value !== "")) {
+        records.push(record);
+      }
+      record = [];
+      field = "";
+    } else {
+      field += character;
+    }
+  }
+  if (field !== "" || record.length > 0) {
+    record.push(field.replace(/\r$/, ""));
+    records.push(record);
+  }
+
+  if (records.length === 0) {
+    return [];
+  }
+  const headers = records[0];
+  return records.slice(1).map((values) =>
+    Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""]))
+  );
+}
+
+function canonicalTeamCode(value) {
+  const abbreviation = String(value ?? "").trim().toUpperCase();
+  if (abbreviation === "LA" || abbreviation === "LAR") {
+    return "LAR";
+  }
+  if (abbreviation === "JAC" || abbreviation === "JAX") {
+    return "JAC";
+  }
+  if (abbreviation === "WAS" || abbreviation === "WSH") {
+    return "WAS";
+  }
+  return abbreviation;
+}
+
+function formatBettingLine(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  return String(value);
+}
+
+function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
   const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
   const metricKeys = getMetricKeys(seasonRows);
 
@@ -429,7 +519,17 @@ function buildFuturesMetrics(games, seasonRows) {
   return games.map(({ away_team: awayTeam, home_team: homeTeam }) => {
     const awayStats = teamStats.get(awayTeam);
     const homeStats = teamStats.get(homeTeam);
-    const matchup = { matchup: `${awayTeam} @ ${homeTeam}` };
+    const bettingLine = bettingLines.get(
+      `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
+    );
+    const matchup = {
+      matchup: `${awayTeam} @ ${homeTeam}`,
+      away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
+      home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),
+      away_spread: formatBettingLine(bettingLine?.away_spread_close_line),
+      home_spread: formatBettingLine(bettingLine?.home_spread_close_line),
+      total_line: formatBettingLine(bettingLine?.total_line),
+    };
 
     metricKeys.forEach((key) => {
       const awayValue = awayStats?.[key];
@@ -682,16 +782,36 @@ function getDisplayValue(row, column) {
     return String(row.matchup ?? "—");
   }
   if (column.type === "team-pick") {
-    return String(row[column.teamKey] ?? "—");
+    const team = row[column.teamKey];
+    if (!team) {
+      return "—";
+    }
+    if (currentView !== "futures") {
+      return String(team);
+    }
+    const isAwayTeam = team === row.matchup.split(" @ ")[0];
+    const line =
+      column.teamKey === "winning_team"
+        ? isAwayTeam
+          ? row.away_moneyline
+          : row.home_moneyline
+        : isAwayTeam
+          ? row.away_spread
+          : row.home_spread;
+    return `${team} (${line ?? "—"})`;
   }
   if (column.type === "team") {
     return getTeamName(row);
   }
   const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {
-    return metricDisplayMode === "record"
+    const displayValue = metricDisplayMode === "record"
       ? formatMetricRecord(row, column.key)
       : formatPct(value);
+    if (currentView === "futures" && column.key === "over_pct") {
+      return `${displayValue} (${row.total_line ?? "—"})`;
+    }
+    return displayValue;
   }
   if (value === null || value === undefined || value === "") {
     return "—";
@@ -878,6 +998,17 @@ async function loadCurrentView() {
       if (version !== requestVersion || currentView !== view) {
         return;
       }
+      let bettingLines = new Map();
+      let bettingLinesError = null;
+      try {
+        bettingLines = await fetchNFLBettingLines();
+      } catch (error) {
+        console.error(error);
+        bettingLinesError = error;
+      }
+      if (version !== requestVersion || currentView !== view) {
+        return;
+      }
       const full = await fetchMetrics(futures.season, null);
       if (version !== requestVersion || currentView !== view) {
         return;
@@ -892,10 +1023,14 @@ async function loadCurrentView() {
         return;
       }
 
-      metrics = buildFuturesMetrics(futures.games, seasonMetrics.rows);
+      metrics = buildFuturesMetrics(
+        futures.games,
+        seasonMetrics.rows,
+        bettingLines
+      );
       renderTable();
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} matchups for week ${futures.week} using ${futures.season}${describeWindow(lastN)} statistics.`
+        ? `Loaded ${metrics.length} matchups for week ${futures.week} using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}`
         : "No upcoming matchups found.";
       return;
     }

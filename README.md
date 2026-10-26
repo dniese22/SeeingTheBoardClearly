@@ -11,7 +11,11 @@ The exporter is implemented in `nfl_betting_lines.py`, which `main.py` calls.
 It saves `nflBettingLines.csv` in the repository root,
 `pulled_data/nflBettingLines.csv`, and `static/nflBettingLines.csv`. GitHub
 Actions commits the generated CSVs and deploys the static copy to GitHub Pages.
-The FastAPI app also fetches lines when it starts.
+The Betting Futures table shows the selected team's opening moneyline in
+parentheses beside Win, the game total in parentheses beside the Over
+percentage or record, and the selected team's spread in parentheses beside
+Cover ATS. A dash means ESPN has not published a line for that matchup. The
+FastAPI app also fetches lines when it starts.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint
