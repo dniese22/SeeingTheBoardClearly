@@ -12,7 +12,7 @@ on:
   # GITHUB_TOKEN pushes from scheduled data workflows do not trigger push workflows.
   workflow_run:
     workflows:
-      - Update Rundown Betting Lines
+      - Update NFL Betting Lines
       - Update Betting Data
     types:
       - completed

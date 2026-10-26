@@ -11,10 +11,10 @@ from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from rundown_data import (
-    RUNDOWN_ROOT_OUTPUT_PATH,
-    pull_rundown_lines,
-    pull_rundown_lines_on_startup,
+from nfl_betting_lines import (
+    OUTPUT_PATH as NFL_BETTING_LINES_OUTPUT_PATH,
+    pull_nfl_betting_lines,
+    pull_nfl_betting_lines_on_startup,
 )
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -25,7 +25,7 @@ if not STATIC_DIR.is_dir():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    pull_rundown_lines_on_startup()
+    pull_nfl_betting_lines_on_startup()
     yield
 
 
@@ -135,13 +135,8 @@ def team_metrics(season: int | None = Query(default=None)):
 
 
 def main() -> None:
-    pull_rundown_lines()
-    print(
-        "Saved The Rundown lines to "
-        f"{RUNDOWN_ROOT_OUTPUT_PATH}, "
-        f"{RUNDOWN_ROOT_OUTPUT_PATH.parent / 'pulled_data' / 'pullingFromRundown.csv'}, "
-        f"and {RUNDOWN_ROOT_OUTPUT_PATH.parent / 'static' / 'pullingFromRundown.csv'}"
-    )
+    pull_nfl_betting_lines()
+    print(f"Saved NFL betting lines to {NFL_BETTING_LINES_OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
