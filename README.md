@@ -4,11 +4,11 @@ This repository is for code for a website to view betting trends.
 ## The Rundown odds export
 
 GitHub Actions runs `main.py` every six hours to fetch main-line NFL moneyline,
-spread, and total odds for each team's next unplayed game. It commits the
-resulting `static/pullingFromRundown.csv` to the repository and deploys it to
-GitHub Pages at `/pullingFromRundown.csv`. The script also writes
-`pulled_data/pullingFromRundown.csv` when run directly, and the FastAPI app
-fetches lines at startup.
+spread, and total odds for each team's next unplayed game. It writes
+`pullingFromRundown.csv` in the repository root, commits it, and also publishes
+the data to GitHub Pages at `/pullingFromRundown.csv`. The script additionally
+writes `pulled_data/pullingFromRundown.csv`; the FastAPI app also fetches lines
+at startup.
 
 Before the scheduled workflow can run, add a replacement API key in the
 repository's **Settings → Secrets and variables → Actions → New repository

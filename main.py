@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PULLED_DATA_DIR = Path(__file__).resolve().parent / "pulled_data"
+ROOT_DIR = Path(__file__).resolve().parent
 RUNDOWN_API_BASE_URL = "https://therundown.io/api/v2"
 RUNDOWN_MARKET_IDS = (1, 2, 3)
 RUNDOWN_SPORT_IDS = {"PRE": 25, "REG": 2, "POST": 26}
@@ -260,13 +261,16 @@ def pull_rundown_lines(now: datetime | None = None) -> pl.DataFrame:
 
     PULLED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
+    root_output_path = ROOT_DIR / "pullingFromRundown.csv"
     local_output_path = PULLED_DATA_DIR / "pullingFromRundown.csv"
     published_output_path = STATIC_DIR / "pullingFromRundown.csv"
+    lines.write_csv(root_output_path)
     lines.write_csv(local_output_path)
     lines.write_csv(published_output_path)
     logger.info(
-        "Saved The Rundown lines for NFL season %s to %s and %s (%s rows).",
+        "Saved The Rundown lines for NFL season %s to %s, %s, and %s (%s rows).",
         season,
+        root_output_path,
         local_output_path,
         published_output_path,
         lines.height,
@@ -378,6 +382,7 @@ def main() -> None:
     pull_rundown_lines()
     print(
         "Saved The Rundown lines to "
+        f"{ROOT_DIR / 'pullingFromRundown.csv'}, "
         f"{PULLED_DATA_DIR / 'pullingFromRundown.csv'} and "
         f"{STATIC_DIR / 'pullingFromRundown.csv'}"
     )
