@@ -3,9 +3,13 @@ This repository is for code for a website to view betting trends.
 
 ## NFL odds export
 
-GitHub Actions runs `main.py` hourly to fetch public NFL moneyline, spread, and
-total odds from ESPN for each team's next unstarted game. No API key is
-required. ESPN's public summary endpoint provides the sportsbook lines.
+GitHub Actions runs hourly at the top of each UTC hour to fetch public NFL
+moneyline, spread, and total odds from ESPN for each team's next unstarted game.
+The same workflow refreshes the Betting Futures matchup list, so it includes
+each team's next game even when teams have byes or their next games fall in
+different weeks. GitHub may delay scheduled workflow starts, and the new data
+appears on the site after the workflow and Pages deployment complete. No API
+key is required.
 
 The exporter is implemented in `nfl_betting_lines.py`, which `main.py` calls.
 It saves `nflBettingLines.csv` in the repository root,
@@ -14,8 +18,14 @@ Actions commits the generated CSVs and deploys the static copy to GitHub Pages.
 The Betting Futures table shows the selected team's opening moneyline in
 parentheses beside Win, the game total in parentheses beside the Over
 percentage or record, and the selected team's spread in parentheses beside
-Cover ATS. A dash means ESPN has not published a line for that matchup. The
-FastAPI app also fetches lines when it starts.
+Cover ATS. Over and Cover ATS also show bracketed average point differences:
+game total minus total line, and team score minus opponent score, respectively.
+Positive values indicate points above the total or points outscored. These
+averages follow the Previous Games slider and, in Betting History, the
+Overall/Home/Away selection. Futures Over averages the two teams' total-line
+differences; Futures Cover ATS uses the selected team's scoring difference. A
+dash means ESPN has not published a line for that matchup. The FastAPI app also
+fetches lines when it starts.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint

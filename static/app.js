@@ -85,6 +85,12 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "away_spread",
   "home_spread",
   "total_line",
+  "over_line_diff",
+  "point_diff",
+  "home_over_line_diff",
+  "home_point_diff",
+  "away_over_line_diff",
+  "away_point_diff",
 ]);
 
 // ------------------------------
@@ -375,8 +381,8 @@ function updateToggleUI() {
 // API calls
 // ------------------------------
 
-async function fetchJSON(url) {
-  const response = await fetch(url);
+async function fetchJSON(url, options = {}) {
+  const response = await fetch(url, options);
   if (!response.ok) {
     throw new Error(
       `HTTP ${response.status} - ${response.statusText}`
@@ -402,13 +408,13 @@ async function fetchMetrics(season, lastN) {
   const seasonPath = season ?? "all";
   const lastNPath = lastN ?? "full";
   const url = `/data/${seasonPath}/${lastNPath}.json`;
-  const data = await fetchJSON(url);
+  const data = await fetchJSON(url, { cache: "no-store" });
   seasonMetricsCache.set(key, data);
   return data;
 }
 
 async function fetchFutures() {
-  return fetchJSON("/data/futures.json");
+  return fetchJSON("/data/futures.json", { cache: "no-store" });
 }
 
 async function fetchNFLBettingLines() {
@@ -562,6 +568,21 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
     matchup.over_away_losses = awayStats?.over_losses ?? null;
     matchup.over_home_wins = homeStats?.over_wins ?? null;
     matchup.over_home_losses = homeStats?.over_losses ?? null;
+    const awayOverLineDiff = awayStats?.over_line_diff;
+    const homeOverLineDiff = homeStats?.over_line_diff;
+    matchup.over_line_diff =
+      awayOverLineDiff !== null &&
+      awayOverLineDiff !== undefined &&
+      homeOverLineDiff !== null &&
+      homeOverLineDiff !== undefined &&
+      Number.isFinite(Number(awayOverLineDiff)) &&
+      Number.isFinite(Number(homeOverLineDiff))
+        ? (Number(awayStats.over_line_diff) +
+            Number(homeStats.over_line_diff)) /
+          2
+        : null;
+    matchup.away_point_diff = awayStats?.point_diff ?? null;
+    matchup.home_point_diff = homeStats?.point_diff ?? null;
 
     return matchup;
   });
@@ -798,7 +819,13 @@ function getDisplayValue(row, column) {
         : isAwayTeam
           ? row.away_spread
           : row.home_spread;
-    return `${team} (${line ?? "—"})`;
+    const pointDiff =
+      isAwayTeam ? row.away_point_diff : row.home_point_diff;
+    const pointDiffDisplay =
+      column.key === "ats_pct"
+        ? ` ${formatAverageDifference(pointDiff)}`
+        : "";
+    return `${team} (${line ?? "—"})${pointDiffDisplay}`;
   }
   if (column.type === "team") {
     return getTeamName(row);
@@ -809,7 +836,17 @@ function getDisplayValue(row, column) {
       ? formatMetricRecord(row, column.key)
       : formatPct(value);
     if (currentView === "futures" && column.key === "over_pct") {
-      return `${displayValue} (${row.total_line ?? "—"})`;
+      return `${displayValue} (${row.total_line ?? "—"}) ${formatAverageDifference(row.over_line_diff)}`;
+    }
+    if (column.key === "over_pct") {
+      return `${displayValue} ${formatAverageDifference(
+        getMetricValue(row, "over_line_diff")
+      )}`;
+    }
+    if (column.key === "ats_pct") {
+      return `${displayValue} ${formatAverageDifference(
+        getMetricValue(row, "point_diff")
+      )}`;
     }
     return displayValue;
   }
@@ -855,11 +892,26 @@ function getMetricValue(row, key) {
   if (
     currentView === "percentages" &&
     teamLocation !== "overall" &&
-    ["win_pct", "over_pct", "ats_pct"].includes(key)
+    [
+      "win_pct",
+      "over_pct",
+      "ats_pct",
+      "over_line_diff",
+      "point_diff",
+    ].includes(key)
   ) {
     return row[`${teamLocation}_${key}`];
   }
   return row[key];
+}
+
+function formatAverageDifference(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return "[—]";
+  }
+  const difference = Number(Number(value).toFixed(1));
+  const formatted = Math.abs(difference).toFixed(1);
+  return `[${difference > 0 ? "+" : difference < 0 ? "-" : ""}${formatted}]`;
 }
 
 function renderTable() {
@@ -1030,7 +1082,7 @@ async function loadCurrentView() {
       );
       renderTable();
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} matchups for week ${futures.week} using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}`
+        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}`
         : "No upcoming matchups found.";
       return;
     }

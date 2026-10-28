@@ -1,12 +1,13 @@
 """Fetch public ESPN NFL odds and export upcoming game lines to CSV."""
 
 import logging
-from datetime import date, datetime, time as datetime_time, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import nflreadpy as nfl
 import polars as pl
 import requests
+from data_logic import get_next_unplayed_games
 
 ROOT_DIR = Path(__file__).resolve().parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -17,66 +18,22 @@ ESPN_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/s
 logger = logging.getLogger(__name__)
 
 
-def _schedule_kickoff_utc(gameday: object, gametime: object) -> datetime:
-    game_date = date.fromisoformat(str(gameday)[:10])
-    start_time = (
-        gametime
-        if isinstance(gametime, datetime_time)
-        else datetime_time.fromisoformat(str(gametime))
-    )
-    first_sunday = date(game_date.year, 3, 1)
-    dst_start = first_sunday + timedelta(days=(6 - first_sunday.weekday()) % 7 + 7)
-    dst_end = date(game_date.year, 11, 1)
-    dst_end += timedelta(days=(6 - dst_end.weekday()) % 7)
-    # nflreadpy kickoff times are Eastern; NFL games avoid DST transition hours.
-    eastern_offset = -4 if dst_start <= game_date < dst_end else -5
-    eastern_timezone = timezone(timedelta(hours=eastern_offset))
-    return datetime.combine(game_date, start_time, tzinfo=eastern_timezone).astimezone(
-        timezone.utc
-    )
-
-
 def _next_unplayed_games(
     schedules: pl.DataFrame, season: int, now: datetime
 ) -> list[dict]:
-    upcoming = schedules.filter(
-        (pl.col("season") == season)
-        & pl.col("result").is_null()
-        & pl.col("home_team").is_not_null()
-        & pl.col("away_team").is_not_null()
-    )
-    candidates = []
-    for game in upcoming.to_dicts():
-        if (
-            game.get("gameday") is None
-            or game.get("gametime") is None
-            or game.get("espn") is None
-        ):
+    selected_games = get_next_unplayed_games(schedules, season, now)
+    eligible_games = []
+    for selected in selected_games:
+        game = selected["game"]
+        if game.get("espn") is None:
             logger.warning(
-                "Skipping unplayed game %s at %s because its date, time, or ESPN id is missing.",
+                "Skipping unplayed game %s at %s because its ESPN id is missing.",
                 game.get("away_team"),
                 game.get("home_team"),
             )
             continue
-        kickoff = _schedule_kickoff_utc(game["gameday"], game["gametime"])
-        if kickoff <= now:
-            continue
-        game["kickoff_utc"] = kickoff
-        candidates.append(game)
-
-    candidates.sort(key=lambda game: game["kickoff_utc"])
-    next_game_by_team = {}
-    for game in candidates:
-        for team in (game["away_team"], game["home_team"]):
-            next_game_by_team.setdefault(str(team), game)
-
-    selected_games = {}
-    for team, game in next_game_by_team.items():
-        event_id = str(game["espn"])
-        selected_games.setdefault(event_id, {"game": game, "teams": set()})[
-            "teams"
-        ].add(team)
-    return list(selected_games.values())
+        eligible_games.append(selected)
+    return eligible_games
 
 
 def _market_value(market: dict, side: str, state: str, key: str) -> object:

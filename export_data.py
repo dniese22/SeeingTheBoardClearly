@@ -4,7 +4,9 @@ reads directly (no backend required in production).
 
 Run manually:
     python export_data.py
+    python export_data.py --futures-only
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -50,20 +52,21 @@ def export_full_and_windows(schedules: pl.DataFrame, folder: Path) -> int:
     return max_games
 
 
-def main() -> None:
+def main(futures_only: bool = False) -> None:
     schedules = load_schedules()
-    seasons = get_seasons(schedules)
-
-    # /data/seasons.json -> bare array, as fetchSeasons() expects.
-    write_json(OUTPUT_DIR / "seasons.json", seasons)
-    print(f"seasons.json: {len(seasons)} seasons")
-
     futures = get_next_week_games(schedules)
     write_json(OUTPUT_DIR / "futures.json", futures)
     print(
         f"futures.json: season={futures['season']}, "
         f"week={futures['week']}, games={len(futures['games'])}"
     )
+    if futures_only:
+        return
+
+    seasons = get_seasons(schedules)
+    # /data/seasons.json -> bare array, as fetchSeasons() expects.
+    write_json(OUTPUT_DIR / "seasons.json", seasons)
+    print(f"seasons.json: {len(seasons)} seasons")
 
     # Per-season folders: /data/<season>/full.json, /data/<season>/<n>.json
     for season in seasons:
@@ -81,4 +84,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--futures-only",
+        action="store_true",
+        help="Refresh only the next-game matchup data used by Betting Futures.",
+    )
+    main(futures_only=parser.parse_args().futures_only)

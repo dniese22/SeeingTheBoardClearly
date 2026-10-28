@@ -1,6 +1,11 @@
 """Load NFL schedules and calculate data for the static site export."""
+import logging
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
+
 import nflreadpy as nfl
 import polars as pl
+
+logger = logging.getLogger(__name__)
 
 
 def load_schedules() -> pl.DataFrame:
@@ -16,27 +21,108 @@ def get_seasons(schedules: pl.DataFrame) -> list[int]:
     )
 
 
-def get_next_week_games(schedules: pl.DataFrame) -> dict:
-    """Return the unplayed matchups in the current season's next scheduled week."""
-    season = nfl.get_current_season()
+def schedule_kickoff_utc(gameday: object, gametime: object) -> datetime:
+    game_date = date.fromisoformat(str(gameday)[:10])
+    start_time = (
+        gametime
+        if isinstance(gametime, datetime_time)
+        else datetime_time.fromisoformat(str(gametime))
+    )
+    first_sunday = date(game_date.year, 3, 1)
+    dst_start = first_sunday + timedelta(days=(6 - first_sunday.weekday()) % 7 + 7)
+    dst_end = date(game_date.year, 11, 1)
+    dst_end += timedelta(days=(6 - dst_end.weekday()) % 7)
+    eastern_offset = -4 if dst_start <= game_date < dst_end else -5
+    eastern_timezone = timezone(timedelta(hours=eastern_offset))
+    return datetime.combine(game_date, start_time, tzinfo=eastern_timezone).astimezone(
+        timezone.utc
+    )
+
+
+def get_next_unplayed_games(
+    schedules: pl.DataFrame, season: int, now: datetime
+) -> list[dict]:
+    """Return each team's next unstarted game, grouped into unique matchups."""
+    if now.tzinfo is None:
+        raise ValueError("'now' must include timezone information.")
+    now = now.astimezone(timezone.utc)
     upcoming = schedules.filter(
         (pl.col("season") == season)
         & pl.col("result").is_null()
-        & pl.col("week").is_not_null()
         & pl.col("home_team").is_not_null()
         & pl.col("away_team").is_not_null()
+        & pl.col("gameday").is_not_null()
+        & pl.col("gametime").is_not_null()
+    )
+    if upcoming.is_empty():
+        return []
+
+    candidates = []
+    for game in upcoming.to_dicts():
+        try:
+            kickoff = schedule_kickoff_utc(game["gameday"], game["gametime"])
+        except (TypeError, ValueError):
+            logger.warning(
+                "Skipping unplayed game %s at %s because its date or time is invalid.",
+                game.get("away_team"),
+                game.get("home_team"),
+            )
+            continue
+        if kickoff <= now:
+            continue
+        game["kickoff_utc"] = kickoff
+        candidates.append(game)
+
+    candidates.sort(key=lambda game: game["kickoff_utc"])
+    next_game_by_team = {}
+    for game in candidates:
+        for team in (game["away_team"], game["home_team"]):
+            next_game_by_team.setdefault(str(team), game)
+
+    selected_games = {}
+    for team, game in next_game_by_team.items():
+        game_key = (
+            game["season"],
+            game.get("week"),
+            game["gameday"],
+            game["gametime"],
+            game["away_team"],
+            game["home_team"],
+        )
+        selected_games.setdefault(game_key, {"game": game, "teams": set()})[
+            "teams"
+        ].add(team)
+    return sorted(
+        selected_games.values(),
+        key=lambda selected: selected["game"]["kickoff_utc"],
     )
 
-    if upcoming.is_empty():
-        return {"season": int(season), "week": None, "games": []}
 
-    week = int(upcoming.select(pl.col("week").min()).item())
-    games = upcoming.filter(pl.col("week") == week)
-    order_columns = [column for column in ("gameday", "gametime") if column in schedules.columns]
-    if order_columns:
-        games = games.sort(order_columns)
-    games = games.select("away_team", "home_team").to_dicts()
-    return {"season": int(season), "week": week, "games": games}
+def get_next_week_games(
+    schedules: pl.DataFrame, now: datetime | None = None
+) -> dict:
+    """Return the next unstarted game for each team in the current season."""
+    season = int(nfl.get_current_season())
+    selected_games = get_next_unplayed_games(
+        schedules, season, now or datetime.now(timezone.utc)
+    )
+    weeks = [
+        int(selected["game"]["week"])
+        for selected in selected_games
+        if selected["game"].get("week") is not None
+    ]
+    games = [
+        {
+            "away_team": selected["game"]["away_team"],
+            "home_team": selected["game"]["home_team"],
+        }
+        for selected in selected_games
+    ]
+    return {
+        "season": season,
+        "week": min(weeks) if weeks else None,
+        "games": games,
+    }
 
 
 def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
@@ -75,6 +161,10 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         venue=pl.lit("home"),
         win=pl.col("result_num") > 0,
         over_game=over_game,
+        over_line_diff=(
+            pl.col("home_score") + pl.col("away_score") - pl.col("total_line")
+        ),
+        point_diff=pl.col("home_score") - pl.col("away_score"),
         ats=pl.when(pl.col("result_num") == pl.col("spread_line"))
         .then(None)
         .otherwise(pl.col("result_num") > pl.col("spread_line")),
@@ -86,6 +176,10 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         venue=pl.lit("away"),
         win=pl.col("result_num") < 0,
         over_game=over_game,
+        over_line_diff=(
+            pl.col("home_score") + pl.col("away_score") - pl.col("total_line")
+        ),
+        point_diff=pl.col("away_score") - pl.col("home_score"),
         ats=pl.when(pl.col("result_num") == pl.col("spread_line"))
         .then(None)
         .otherwise(pl.col("result_num") < pl.col("spread_line")),
@@ -122,12 +216,26 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "over_pct": metrics["over"].mean(),
         "ats_pct": metrics["ats"].mean(),
         "pushes": metrics["ats"].is_null().sum(),
+        "over_line_diff": pl.col("over_line_diff").mean(),
+        "point_diff": pl.col("point_diff").mean(),
         "home_win_pct": metrics["win"].filter(pl.col("venue") == "home").mean(),
         "home_over_pct": metrics["over"].filter(pl.col("venue") == "home").mean(),
         "home_ats_pct": metrics["ats"].filter(pl.col("venue") == "home").mean(),
+        "home_over_line_diff": pl.col("over_line_diff")
+        .filter(pl.col("venue") == "home")
+        .mean(),
+        "home_point_diff": pl.col("point_diff")
+        .filter(pl.col("venue") == "home")
+        .mean(),
         "away_win_pct": metrics["win"].filter(pl.col("venue") == "away").mean(),
         "away_over_pct": metrics["over"].filter(pl.col("venue") == "away").mean(),
         "away_ats_pct": metrics["ats"].filter(pl.col("venue") == "away").mean(),
+        "away_over_line_diff": pl.col("over_line_diff")
+        .filter(pl.col("venue") == "away")
+        .mean(),
+        "away_point_diff": pl.col("point_diff")
+        .filter(pl.col("venue") == "away")
+        .mean(),
     }
     for venue in ("overall", "home", "away"):
         venue_filter = (
