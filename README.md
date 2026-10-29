@@ -32,6 +32,8 @@ Betting History also includes an Avg Points For/Against column after Cover ATS,
 displaying the two averages as `points for/points against`. These averages
 follow the Previous Games slider and the Overall/Home/Away selection, and are
 not included in Risk Scale coloring or the Higher Than filter.
+Betting Futures also shows implied team totals in away/home order, calculated
+from the game total and each team's signed spread: `(game total - team spread) / 2`.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint

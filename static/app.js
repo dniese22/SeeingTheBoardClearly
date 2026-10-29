@@ -97,6 +97,11 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "home_avg_points_against",
   "away_avg_points_for",
   "away_avg_points_against",
+  "away_team",
+  "home_team",
+  "implied_team_totals",
+  "away_implied_total",
+  "home_implied_total",
 ]);
 
 // ------------------------------
@@ -234,7 +239,12 @@ function getTableColumns() {
     columns.push(
       { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
       { key: "over_pct", label: formatColumnLabel("over_pct"), type: "percentage" },
-      { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" }
+      { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" },
+      {
+        key: "implied_team_totals",
+        label: "Implied Team Totals",
+        type: "implied-team-totals",
+      },
     );
   } else {
     if (selectedTeam) {
@@ -515,6 +525,24 @@ function formatBettingLine(value) {
   return String(value);
 }
 
+function calculateImpliedTeamTotal(totalLine, teamSpread) {
+  const total = Number(totalLine);
+  const spread = Number(teamSpread);
+  if (
+    totalLine === null ||
+    totalLine === undefined ||
+    totalLine === "" ||
+    teamSpread === null ||
+    teamSpread === undefined ||
+    teamSpread === "" ||
+    !Number.isFinite(total) ||
+    !Number.isFinite(spread)
+  ) {
+    return null;
+  }
+  return (total - spread) / 2;
+}
+
 function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
   const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
   const metricKeys = getMetricKeys(seasonRows);
@@ -543,11 +571,21 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
     );
     const matchup = {
       matchup: `${awayTeam} @ ${homeTeam}`,
+      away_team: awayTeam,
+      home_team: homeTeam,
       away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
       home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),
       away_spread: formatBettingLine(bettingLine?.away_spread_close_line),
       home_spread: formatBettingLine(bettingLine?.home_spread_close_line),
       total_line: formatBettingLine(bettingLine?.total_line),
+      away_implied_total: calculateImpliedTeamTotal(
+        bettingLine?.total_line,
+        bettingLine?.away_spread_close_line
+      ),
+      home_implied_total: calculateImpliedTeamTotal(
+        bettingLine?.total_line,
+        bettingLine?.home_spread_close_line
+      ),
     };
 
     metricKeys.forEach((key) => {
@@ -838,6 +876,17 @@ function getDisplayValue(row, column) {
   }
   if (column.type === "matchup") {
     return String(row.matchup ?? "—");
+  }
+  if (column.type === "implied-team-totals") {
+    if (
+      row.away_implied_total === null ||
+      row.away_implied_total === undefined ||
+      row.home_implied_total === null ||
+      row.home_implied_total === undefined
+    ) {
+      return "—";
+    }
+    return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
