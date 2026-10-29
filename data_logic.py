@@ -161,6 +161,8 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         venue=pl.lit("home"),
         win=pl.col("result_num") > 0,
         over_game=over_game,
+        points_for=pl.col("home_score"),
+        points_against=pl.col("away_score"),
         over_line_diff=(
             pl.col("home_score") + pl.col("away_score") - pl.col("total_line")
         ),
@@ -176,6 +178,8 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         venue=pl.lit("away"),
         win=pl.col("result_num") < 0,
         over_game=over_game,
+        points_for=pl.col("away_score"),
+        points_against=pl.col("home_score"),
         over_line_diff=(
             pl.col("home_score") + pl.col("away_score") - pl.col("total_line")
         ),
@@ -216,8 +220,16 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "over_pct": metrics["over"].mean(),
         "ats_pct": metrics["ats"].mean(),
         "pushes": metrics["ats"].is_null().sum(),
+        "avg_points_for": pl.col("points_for").mean(),
+        "avg_points_against": pl.col("points_against").mean(),
         "over_line_diff": pl.col("over_line_diff").mean(),
         "point_diff": pl.col("point_diff").mean(),
+        "home_avg_points_for": pl.col("points_for")
+        .filter(pl.col("venue") == "home")
+        .mean(),
+        "home_avg_points_against": pl.col("points_against")
+        .filter(pl.col("venue") == "home")
+        .mean(),
         "home_win_pct": metrics["win"].filter(pl.col("venue") == "home").mean(),
         "home_over_pct": metrics["over"].filter(pl.col("venue") == "home").mean(),
         "home_ats_pct": metrics["ats"].filter(pl.col("venue") == "home").mean(),
@@ -230,6 +242,12 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "away_win_pct": metrics["win"].filter(pl.col("venue") == "away").mean(),
         "away_over_pct": metrics["over"].filter(pl.col("venue") == "away").mean(),
         "away_ats_pct": metrics["ats"].filter(pl.col("venue") == "away").mean(),
+        "away_avg_points_for": pl.col("points_for")
+        .filter(pl.col("venue") == "away")
+        .mean(),
+        "away_avg_points_against": pl.col("points_against")
+        .filter(pl.col("venue") == "away")
+        .mean(),
         "away_over_line_diff": pl.col("over_line_diff")
         .filter(pl.col("venue") == "away")
         .mean(),

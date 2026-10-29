@@ -23,9 +23,15 @@ game total minus total line, and team score minus opponent score, respectively.
 Positive values indicate points above the total or points outscored. These
 averages follow the Previous Games slider and, in Betting History, the
 Overall/Home/Away selection. Futures Over averages the two teams' total-line
-differences; Futures Cover ATS uses the selected team's scoring difference. A
-dash means ESPN has not published a line for that matchup. The FastAPI app also
-fetches lines when it starts.
+differences; Futures Cover ATS selects the team with the higher historical
+scoring differential and shows that team's scoring difference. A dash means
+ESPN has not published a line for that matchup. The FastAPI app also fetches
+lines when it starts.
+
+Betting History also includes an Avg Points For/Against column after Cover ATS,
+displaying the two averages as `points for/points against`. These averages
+follow the Previous Games slider and the Overall/Home/Away selection, and are
+not included in Risk Scale coloring or the Higher Than filter.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint

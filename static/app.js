@@ -91,6 +91,12 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "home_point_diff",
   "away_over_line_diff",
   "away_point_diff",
+  "avg_points_for",
+  "avg_points_against",
+  "home_avg_points_for",
+  "home_avg_points_against",
+  "away_avg_points_for",
+  "away_avg_points_against",
 ]);
 
 // ------------------------------
@@ -253,6 +259,13 @@ function getTableColumns() {
         type: isPercentageColumn(key) ? "percentage" : "metric",
       });
     });
+  if (currentView !== "futures") {
+    columns.push({
+      key: "avg_points_for_against",
+      label: "Avg Points For/Against",
+      type: "metric",
+    });
+  }
   return columns;
 }
 
@@ -583,6 +596,30 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
         : null;
     matchup.away_point_diff = awayStats?.point_diff ?? null;
     matchup.home_point_diff = homeStats?.point_diff ?? null;
+    const pointDifferentialLeader =
+      awayStats?.point_diff !== null &&
+      awayStats?.point_diff !== undefined &&
+      homeStats?.point_diff !== null &&
+      homeStats?.point_diff !== undefined
+        ? leadingTeam(
+            awayTeam,
+            homeTeam,
+            awayStats.point_diff,
+            homeStats.point_diff
+          )
+        : null;
+    matchup.covering_team = pointDifferentialLeader?.team ?? null;
+    const selectedAtsPercentage = pointDifferentialLeader
+      ? pointDifferentialLeader.team === awayTeam
+        ? awayStats.ats_pct
+        : homeStats.ats_pct
+      : null;
+    matchup.ats_pct =
+      selectedAtsPercentage !== null &&
+      selectedAtsPercentage !== undefined &&
+      Number.isFinite(Number(selectedAtsPercentage))
+        ? Number(selectedAtsPercentage)
+        : null;
 
     return matchup;
   });
@@ -830,6 +867,21 @@ function getDisplayValue(row, column) {
   if (column.type === "team") {
     return getTeamName(row);
   }
+  if (column.key === "avg_points_for_against") {
+    const pointsFor = getMetricValue(row, "avg_points_for");
+    const pointsAgainst = getMetricValue(row, "avg_points_against");
+    if (
+      pointsFor === null ||
+      pointsFor === undefined ||
+      pointsAgainst === null ||
+      pointsAgainst === undefined ||
+      !Number.isFinite(Number(pointsFor)) ||
+      !Number.isFinite(Number(pointsAgainst))
+    ) {
+      return "—";
+    }
+    return `${Number(pointsFor).toFixed(1)} / ${Number(pointsAgainst).toFixed(1)}`;
+  }
   const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {
     const displayValue = metricDisplayMode === "record"
@@ -898,6 +950,8 @@ function getMetricValue(row, key) {
       "ats_pct",
       "over_line_diff",
       "point_diff",
+      "avg_points_for",
+      "avg_points_against",
     ].includes(key)
   ) {
     return row[`${teamLocation}_${key}`];
@@ -946,7 +1000,8 @@ function renderTable() {
     columns.forEach((column) => {
       const value = getDisplayValue(data, column);
       const percentageColumn =
-        column.type === "percentage" || column.type === "team-pick";
+        column.type === "percentage" ||
+        (column.type === "team-pick" && currentView === "futures");
       const cell = createCell(
         value,
         percentageColumn ? "metric-cell" : ""
