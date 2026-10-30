@@ -939,7 +939,7 @@ function getDisplayValue(row, column) {
     ) {
       return "—";
     }
-    return `${Number(pointsFor).toFixed(1)} / ${Number(pointsAgainst).toFixed(1)}`;
+    return `For: ${Number(pointsFor).toFixed(1)}\nAgainst: ${Number(pointsAgainst).toFixed(1)}`;
   }
   const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {
@@ -1027,16 +1027,96 @@ function formatAverageDifference(value) {
   return `[${difference > 0 ? "+" : difference < 0 ? "-" : ""}${formatted}]`;
 }
 
+function getWrappedLineCount(text, maxWidth, context) {
+  let lineCount = 0;
+  for (const explicitLine of String(text).split(/\r?\n/)) {
+    lineCount += 1;
+    let lineWidth = 0;
+    for (const word of explicitLine.split(/\s+/).filter(Boolean)) {
+      const spaceWidth = lineWidth > 0 ? context.measureText(" ").width : 0;
+      const wordWidth = context.measureText(word).width;
+      if (lineWidth + spaceWidth + wordWidth <= maxWidth) {
+        lineWidth += spaceWidth + wordWidth;
+        continue;
+      }
+      if (lineWidth > 0) {
+        lineCount += 1;
+        lineWidth = 0;
+      }
+      for (const character of word) {
+        const characterWidth = context.measureText(character).width;
+        if (lineWidth > 0 && lineWidth + characterWidth > maxWidth) {
+          lineCount += 1;
+          lineWidth = 0;
+        }
+        lineWidth += characterWidth;
+      }
+    }
+  }
+  return lineCount;
+}
+
+function getColumnWidth(texts, context, minimumWidth) {
+  const content = texts.map(String);
+  const widestText = Math.max(
+    1,
+    ...content.map((text) => context.measureText(text.replace(/\r?\n/g, " ")).width)
+  );
+  let low = 1;
+  let high = widestText;
+  while (high - low > 1) {
+    const middle = (low + high) / 2;
+    if (content.every((text) => getWrappedLineCount(text, middle, context) <= 3)) {
+      high = middle;
+    } else {
+      low = middle;
+    }
+  }
+  return Math.max(minimumWidth, Math.ceil(high) + 24);
+}
+
 function renderTable() {
   tbody.replaceChildren();
   headerRow.replaceChildren();
   const columns = getTableColumns();
   const table = document.getElementById("metricsTable");
+  const historicalView = selectedTeam !== "";
+  const measuringCanvas = document.createElement("canvas");
+  const measuringContext = measuringCanvas.getContext("2d");
+  if (!measuringContext) {
+    throw new Error("Unable to measure table column widths.");
+  }
+  measuringContext.font = getComputedStyle(table).font;
+  const columnWidths = columns.map((column, index) => {
+    const values = metrics.map((row) => getDisplayValue(row, column));
+    if (index === 0 && (column.type === "team" || column.type === "matchup")) {
+      const maxCharacters = Math.max(
+        column.label.length,
+        ...values.map((value) => String(value).length)
+      );
+      const characterWidth = measuringContext.measureText("0").width;
+      return Math.ceil((maxCharacters + 4) * characterWidth + 24);
+    }
+    const minWidth =
+      column.key === "avg_points_for_against" ? 200 : 112;
+    return getColumnWidth(
+      [column.label, ...values],
+      measuringContext,
+      minWidth
+    );
+  });
   table.style.setProperty(
     "--table-min-width",
-    `${140 + Math.max(columns.length - 1, 0) * 112}px`
+    `${columnWidths.reduce((total, width) => total + width, 0)}px`
   );
-  const historicalView = selectedTeam !== "";
+  table.querySelector("colgroup")?.remove();
+  const colgroup = document.createElement("colgroup");
+  columnWidths.forEach((width) => {
+    const col = document.createElement("col");
+    col.style.width = `${width}px`;
+    colgroup.appendChild(col);
+  });
+  table.prepend(colgroup);
   columns.forEach((column) => {
     const th = document.createElement("th");
     const content = document.createElement("span");

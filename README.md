@@ -31,7 +31,8 @@ ESPN has not published a line for that matchup. The FastAPI app also fetches
 lines when it starts.
 
 Betting History also includes an Avg Points For/Against column after Cover ATS,
-displaying the two averages as `points for/points against`. These averages
+displaying the two averages on separate lines as `For: points for` and
+`Against: points against`. These averages
 follow the Previous Games slider and the Overall/Home/Away selection, and are
 not included in Risk Scale coloring or the Higher Than filter.
 Betting Futures also shows implied team totals in away/home order, calculated
