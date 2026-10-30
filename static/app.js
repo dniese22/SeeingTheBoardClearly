@@ -99,6 +99,8 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "away_avg_points_against",
   "away_team",
   "home_team",
+  "winning_team_tie",
+  "covering_team_tie",
   "implied_team_totals",
   "away_implied_total",
   "home_implied_total",
@@ -606,7 +608,16 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
         const recommendationKey =
           key === "win_pct" ? "winning_team" : "covering_team";
         matchup[recommendationKey] = leader?.team ?? null;
-        matchup[key] = leader?.percentage ?? null;
+        if (key === "win_pct") {
+          matchup.winning_team_tie =
+            bothValuesAvailable &&
+            Number(awayValue) === Number(homeValue);
+          matchup[key] = matchup.winning_team_tie
+            ? Number(awayValue)
+            : leader?.percentage ?? null;
+        } else {
+          matchup[key] = leader?.percentage ?? null;
+        }
         return;
       }
 
@@ -634,6 +645,14 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
         : null;
     matchup.away_point_diff = awayStats?.point_diff ?? null;
     matchup.home_point_diff = homeStats?.point_diff ?? null;
+    matchup.covering_team_tie =
+      awayStats?.point_diff !== null &&
+      awayStats?.point_diff !== undefined &&
+      homeStats?.point_diff !== null &&
+      homeStats?.point_diff !== undefined &&
+      Number.isFinite(Number(awayStats.point_diff)) &&
+      Number.isFinite(Number(homeStats.point_diff)) &&
+      Number(awayStats.point_diff) === Number(homeStats.point_diff);
     const pointDifferentialLeader =
       awayStats?.point_diff !== null &&
       awayStats?.point_diff !== undefined &&
@@ -651,7 +670,11 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
       ? pointDifferentialLeader.team === awayTeam
         ? awayStats.ats_pct
         : homeStats.ats_pct
-      : null;
+      : matchup.covering_team_tie &&
+          Number.isFinite(Number(awayStats?.ats_pct)) &&
+          Number.isFinite(Number(homeStats?.ats_pct))
+        ? (Number(awayStats.ats_pct) + Number(homeStats.ats_pct)) / 2
+        : null;
     matchup.ats_pct =
       selectedAtsPercentage !== null &&
       selectedAtsPercentage !== undefined &&
@@ -900,6 +923,37 @@ function getDisplayValue(row, column) {
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
+    if (
+      currentView === "futures" &&
+      column.teamKey === "winning_team" &&
+      row.winning_team_tie
+    ) {
+      return `${row.away_team} (${row.away_moneyline ?? "—"}) | ${row.home_team} (${row.home_moneyline ?? "—"})`;
+    }
+    if (
+      currentView === "futures" &&
+      column.teamKey === "covering_team" &&
+      row.covering_team_tie
+    ) {
+      const spreadValue =
+        row.away_spread !== null &&
+        row.away_spread !== undefined &&
+        row.away_spread !== "" &&
+        Number.isFinite(Number(row.away_spread))
+          ? row.away_spread
+          : row.home_spread;
+      const spread = Number(spreadValue);
+      const absoluteSpread =
+        spreadValue !== null &&
+        spreadValue !== undefined &&
+        spreadValue !== "" &&
+        Number.isFinite(spread)
+          ? String(Math.abs(spread))
+          : "—";
+      return `TIE (${absoluteSpread}) ${formatAverageDifference(
+        row.away_point_diff
+      )}`;
+    }
     if (!team) {
       return "—";
     }
