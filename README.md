@@ -41,6 +41,8 @@ Betting Futures also shows implied team totals in away/home order, calculated
 from the game total and each team's signed spread: `(game total - team spread) / 2`.
 Its Average vs. Implied TT column shows each team's historical average points
 scored minus its implied total, with one team per line.
+The visible-column controls use compact labels such as `Avg Points F/A`,
+`Avg vs. Imp TT`, and `Imp TT`.
 Table cells show no more than three lines of content. On narrow screens, the
 Team or Matchup column stays fixed while the remaining columns scroll horizontally.
 In the Futures table on phones, team abbreviations stack within a compact Matchup

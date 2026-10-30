@@ -837,7 +837,10 @@ function renderColumnToggles(columns) {
     }
 
     // Excluded fields are never offered as toggles.
-    if (isExcludedMetricKey(column.key)) {
+    const derivedDisplayColumn =
+      column.type === "implied-vs-average" ||
+      column.type === "implied-team-totals";
+    if (isExcludedMetricKey(column.key) && !derivedDisplayColumn) {
       return;
     }
 
@@ -851,7 +854,7 @@ function renderColumnToggles(columns) {
     checkbox.type = "checkbox";
     checkbox.checked = columnVisibility.get(column.key);
     checkbox.dataset.columnKey = column.key;
-    text.textContent = column.label;
+    text.textContent = getColumnToggleLabel(column);
     Object.assign(label.style, {
       display: "inline-flex",
       alignItems: "center",
@@ -874,6 +877,15 @@ function renderColumnToggles(columns) {
     columnToggles.appendChild(label);
   });
   styleColumnControls();
+}
+
+function getColumnToggleLabel(column) {
+  const compactLabels = {
+    avg_points_for_against: "Avg Points F/A",
+    implied_vs_average: "Avg vs. Imp TT",
+    implied_team_totals: "Imp TT",
+  };
+  return compactLabels[column.key] ?? column.label;
 }
 
 function applyColumnVisibility() {
