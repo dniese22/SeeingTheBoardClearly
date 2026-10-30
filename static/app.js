@@ -103,6 +103,9 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "home_team",
   "winning_team_tie",
   "covering_team_tie",
+  "implied_vs_average",
+  "away_implied_vs_average",
+  "home_implied_vs_average",
   "implied_team_totals",
   "away_implied_total",
   "home_implied_total",
@@ -244,6 +247,11 @@ function getTableColumns() {
       { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
       { key: "over_pct", label: formatColumnLabel("over_pct"), type: "percentage" },
       { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" },
+      {
+        key: "implied_vs_average",
+        label: "Average vs. Implied TT",
+        type: "implied-vs-average",
+      },
       {
         key: "implied_team_totals",
         label: "Implied Team Totals",
@@ -547,6 +555,22 @@ function calculateImpliedTeamTotal(totalLine, teamSpread) {
   return (total - spread) / 2;
 }
 
+function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
+  const average = Number(averagePointsFor);
+  if (
+    impliedTotal === null ||
+    impliedTotal === undefined ||
+    averagePointsFor === null ||
+    averagePointsFor === undefined ||
+    averagePointsFor === "" ||
+    !Number.isFinite(impliedTotal) ||
+    !Number.isFinite(average)
+  ) {
+    return null;
+  }
+  return average - impliedTotal;
+}
+
 function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
   const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
   const metricKeys = getMetricKeys(seasonRows);
@@ -591,6 +615,14 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
         bettingLine?.home_spread_close_line
       ),
     };
+    matchup.away_implied_vs_average = calculateImpliedVsAverage(
+      matchup.away_implied_total,
+      awayStats?.avg_points_for
+    );
+    matchup.home_implied_vs_average = calculateImpliedVsAverage(
+      matchup.home_implied_total,
+      homeStats?.avg_points_for
+    );
 
     metricKeys.forEach((key) => {
       const awayValue = awayStats?.[key];
@@ -925,6 +957,13 @@ function getDisplayValue(row, column) {
       return "—";
     }
     return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
+  }
+  if (column.type === "implied-vs-average") {
+    return `${row.away_team} ${formatAverageDifference(
+      row.away_implied_vs_average
+    )}\n${row.home_team} ${formatAverageDifference(
+      row.home_implied_vs_average
+    )}`;
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
