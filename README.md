@@ -18,7 +18,9 @@ Actions commits the generated CSVs and deploys the static copy to GitHub Pages.
 The Betting Futures table shows the selected team's opening moneyline in
 parentheses beside Win, the game total in parentheses beside the Over
 percentage or record, and the selected team's spread in parentheses beside
-Cover ATS. Over and Cover ATS also show bracketed average point differences:
+Cover ATS. Record is the default display in both tables. Futures Over records
+identify the away and home teams by their abbreviations. Over and Cover ATS
+also show bracketed average point differences:
 game total minus total line, and team score minus opponent score, respectively.
 Positive values indicate points above the total or points outscored. These
 averages follow the Previous Games slider and, in Betting History, the

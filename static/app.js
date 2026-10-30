@@ -44,7 +44,7 @@ let seasons = [];
 let selectedTeam = "";
 let currentView = "percentages";
 let teamLocation = "overall";
-let metricDisplayMode = "percentage";
+let metricDisplayMode = "record";
 let highPercentageFilterEnabled = false;
 let requestVersion = 0;
 
@@ -968,7 +968,7 @@ function formatMetricRecord(row, key) {
       row.over_home_wins,
       row.over_home_losses
     );
-    return `Away ${awayRecord} | Home ${homeRecord}`;
+    return `${row.away_team} ${awayRecord} | ${row.home_team} ${homeRecord}`;
   }
   const prefix = teamLocation === "overall" ? "" : `${teamLocation}_`;
   return formatRecord(
