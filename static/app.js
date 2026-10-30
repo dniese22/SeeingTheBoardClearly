@@ -1094,6 +1094,9 @@ function getWrappedLineCount(text, maxWidth, context) {
     for (const word of explicitLine.split(/\s+/).filter(Boolean)) {
       const spaceWidth = lineWidth > 0 ? context.measureText(" ").width : 0;
       const wordWidth = context.measureText(word).width;
+      if (wordWidth > maxWidth) {
+        return Infinity;
+      }
       if (lineWidth + spaceWidth + wordWidth <= maxWidth) {
         lineWidth += spaceWidth + wordWidth;
         continue;
@@ -1102,14 +1105,7 @@ function getWrappedLineCount(text, maxWidth, context) {
         lineCount += 1;
         lineWidth = 0;
       }
-      for (const character of word) {
-        const characterWidth = context.measureText(character).width;
-        if (lineWidth > 0 && lineWidth + characterWidth > maxWidth) {
-          lineCount += 1;
-          lineWidth = 0;
-        }
-        lineWidth += characterWidth;
-      }
+      lineWidth = wordWidth;
     }
   }
   return lineCount;
@@ -1142,16 +1138,28 @@ function renderTable() {
   const historicalView = selectedTeam !== "";
   const measuringCanvas = document.createElement("canvas");
   const measuringContext = measuringCanvas.getContext("2d");
+  const headingContext = document.createElement("canvas").getContext("2d");
   if (!measuringContext) {
     throw new Error("Unable to measure table column widths.");
   }
   measuringContext.font = getComputedStyle(table).font;
+  if (!headingContext) {
+    throw new Error("Unable to measure table heading widths.");
+  }
+  headingContext.font = getComputedStyle(
+    table.querySelector("th") ?? table
+  ).font;
   const columnWidths = columns.map((column, index) => {
     const values = metrics.map((row) => getDisplayValue(row, column));
+    const headingWidth = getColumnWidth(
+      [column.label],
+      headingContext,
+      0
+    );
     if (index === 0 && (column.type === "team" || column.type === "matchup")) {
       if (column.type === "matchup" && narrowTableViewport.matches) {
         const widestLine = Math.max(
-          measuringContext.measureText(column.label).width / 3,
+          headingWidth - 24,
           measuringContext.measureText("@").width,
           ...values.flatMap((value) =>
             String(value)
@@ -1166,14 +1174,17 @@ function renderTable() {
         ...values.map((value) => String(value).length)
       );
       const characterWidth = measuringContext.measureText("0").width;
-      return Math.ceil((maxCharacters + 4) * characterWidth + 24);
+      return Math.max(
+        Math.ceil((maxCharacters + 4) * characterWidth + 24),
+        headingWidth
+      );
     }
     const minWidth =
       column.key === "avg_points_for_against" ? 200 : 112;
-    return getColumnWidth(
-      [column.label, ...values],
-      measuringContext,
-      minWidth
+    return Math.max(
+      minWidth,
+      getColumnWidth(values, measuringContext, 0),
+      headingWidth
     );
   });
   table.style.setProperty(

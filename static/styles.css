@@ -329,10 +329,23 @@ h1 {
 .cell-content {
   display: -webkit-box;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
+}
+
+#metricsTable th .cell-content {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+#metricsTable th[data-column-key="matchup"] .cell-content {
+  white-space: nowrap;
 }
 
 #metricsTable [data-column-key="avg_points_for_against"] .cell-content {
