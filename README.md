@@ -39,6 +39,8 @@ Betting Futures also shows implied team totals in away/home order, calculated
 from the game total and each team's signed spread: `(game total - team spread) / 2`.
 Table cells show no more than three lines of content. On narrow screens, the
 Team or Matchup column stays fixed while the remaining columns scroll horizontally.
+In the Futures table on phones, team abbreviations stack within a compact Matchup
+column; desktop matchups retain their single-line layout.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint

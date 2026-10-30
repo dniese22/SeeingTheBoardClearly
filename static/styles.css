@@ -339,6 +339,12 @@ h1 {
   white-space: pre-line;
 }
 
+@media (max-width: 600px) {
+  #metricsTable [data-column-key="matchup"] .cell-content {
+    white-space: pre-line;
+  }
+}
+
 td.metric-cell {
   text-align: center;
   font-variant-numeric: tabular-nums;

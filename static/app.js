@@ -39,6 +39,8 @@ const toggleIndicator = highPercentageToggle.querySelector(
 );
 const columnToggles = document.getElementById("columnToggles");
 const showAllColumnsButton = document.getElementById("showAllColumns");
+const narrowTableViewport = window.matchMedia("(max-width: 600px)");
+let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
 let seasons = [];
 let selectedTeam = "";
@@ -908,7 +910,10 @@ function getDisplayValue(row, column) {
     return String(row.season ?? "—");
   }
   if (column.type === "matchup") {
-    return String(row.matchup ?? "—");
+    const matchup = String(row.matchup ?? "—");
+    return narrowTableViewport.matches
+      ? matchup.replace(" @ ", "\n@\n")
+      : matchup;
   }
   if (column.type === "implied-team-totals") {
     if (
@@ -1144,6 +1149,18 @@ function renderTable() {
   const columnWidths = columns.map((column, index) => {
     const values = metrics.map((row) => getDisplayValue(row, column));
     if (index === 0 && (column.type === "team" || column.type === "matchup")) {
+      if (column.type === "matchup" && narrowTableViewport.matches) {
+        const widestLine = Math.max(
+          measuringContext.measureText(column.label).width / 3,
+          measuringContext.measureText("@").width,
+          ...values.flatMap((value) =>
+            String(value)
+              .split(/\r?\n/)
+              .map((line) => measuringContext.measureText(line).width)
+          )
+        );
+        return Math.max(64, Math.ceil(widestLine + 24));
+      }
       const maxCharacters = Math.max(
         column.label.length,
         ...values.map((value) => String(value).length)
@@ -1443,6 +1460,13 @@ function handleTeamLocationChange(location) {
   renderTable();
 }
 
+window.addEventListener("resize", () => {
+  const isNarrowViewport = narrowTableViewport.matches;
+  if (isNarrowTableViewport !== isNarrowViewport) {
+    isNarrowTableViewport = isNarrowViewport;
+    renderTable();
+  }
+});
 teamSelect.addEventListener("change", handleTeamChange);
 seasonSelect.addEventListener("change", loadCurrentView);
 percentagesViewButton.addEventListener("click", () => {
