@@ -861,12 +861,22 @@ function handleMetricDisplayModeChange(mode) {
 // Table rendering
 // ------------------------------
 
+function setCellContent(cell, text) {
+  let content = cell.querySelector(".cell-content");
+  if (!content) {
+    content = document.createElement("span");
+    content.className = "cell-content";
+    cell.replaceChildren(content);
+  }
+  content.textContent = text;
+}
+
 function createCell(text, className = "") {
   const cell = document.createElement("td");
   if (className) {
     cell.className = className;
   }
-  cell.textContent = text;
+  setCellContent(cell, text);
   return cell;
 }
 
@@ -1021,10 +1031,18 @@ function renderTable() {
   tbody.replaceChildren();
   headerRow.replaceChildren();
   const columns = getTableColumns();
+  const table = document.getElementById("metricsTable");
+  table.style.setProperty(
+    "--table-min-width",
+    `${140 + Math.max(columns.length - 1, 0) * 112}px`
+  );
   const historicalView = selectedTeam !== "";
   columns.forEach((column) => {
     const th = document.createElement("th");
-    th.textContent = column.label;
+    const content = document.createElement("span");
+    content.className = "cell-content";
+    content.textContent = column.label;
+    th.appendChild(content);
     th.dataset.columnKey = column.key;
     headerRow.appendChild(th);
   });
@@ -1107,20 +1125,20 @@ function applyPercentageFilter() {
         "val-yellow",
         "val-green"
       );
-      cell.textContent = cell.dataset.originalText;
+      setCellContent(cell, cell.dataset.originalText);
       if (cell.dataset.percentage === "") {
-        cell.textContent = "—";
+        setCellContent(cell, "—");
         return;
       }
       const value = Number(cell.dataset.percentage);
       if (!Number.isFinite(value)) {
-        cell.textContent = "—";
+        setCellContent(cell, "—");
         return;
       }
 
       // Hide individual percentages below the threshold.
       if (highPercentageFilterEnabled && value < higher) {
-        cell.textContent = "";
+        setCellContent(cell, "");
         return;
       }
 

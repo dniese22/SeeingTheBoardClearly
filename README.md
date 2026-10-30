@@ -36,6 +36,8 @@ follow the Previous Games slider and the Overall/Home/Away selection, and are
 not included in Risk Scale coloring or the Higher Than filter.
 Betting Futures also shows implied team totals in away/home order, calculated
 from the game total and each team's signed spread: `(game total - team spread) / 2`.
+Table cells show no more than three lines of content. On narrow screens, the
+Team or Matchup column stays fixed while the remaining columns scroll horizontally.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint
