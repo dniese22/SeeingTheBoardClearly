@@ -1006,6 +1006,9 @@ function getDisplayValue(row, column) {
       ? formatMetricRecord(row, column.key)
       : formatPct(value);
     if (currentView === "futures" && column.key === "over_pct") {
+      if (metricDisplayMode === "record") {
+        return `${displayValue}\n(${row.total_line ?? "—"})\u00a0${formatAverageDifference(row.over_line_diff)}`;
+      }
       return `${displayValue} (${row.total_line ?? "—"}) ${formatAverageDifference(row.over_line_diff)}`;
     }
     if (column.key === "over_pct") {

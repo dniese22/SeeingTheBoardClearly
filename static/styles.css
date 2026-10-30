@@ -352,6 +352,10 @@ h1 {
   white-space: pre-line;
 }
 
+#metricsTable [data-column-key="over_pct"] .cell-content {
+  white-space: pre-line;
+}
+
 @media (max-width: 600px) {
   #metricsTable [data-column-key="matchup"] .cell-content {
     white-space: pre-line;

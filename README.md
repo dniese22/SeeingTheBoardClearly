@@ -22,6 +22,8 @@ Cover ATS. Record is the default display in both tables. Futures Over records
 identify the away and home teams by their abbreviations. Over and Cover ATS
 also show bracketed average point differences:
 game total minus total line, and team score minus opponent score, respectively.
+In Futures Record mode, the over/under line and its average point difference
+share a dedicated final line in the Over cell.
 Positive values indicate points above the total or points outscored. These
 averages follow the Previous Games slider and, in Betting History, the
 Overall/Home/Away selection. Futures Over averages the two teams' total-line
