@@ -217,7 +217,9 @@ class SportsGameOddsTests(unittest.TestCase):
                     return_value={
                         "eventCount": 1,
                         "bookmaker": "DraftKings",
-                        "teamTotals": [],
+                        "teamTotals": [
+                            {"awayTotal": "25.5", "homeTotal": "29.5"}
+                        ],
                     },
                 ),
             ):
@@ -225,6 +227,20 @@ class SportsGameOddsTests(unittest.TestCase):
                     sports_game_odds.main()
 
             self.assertFalse(output_path.exists())
+
+    def test_export_refuses_to_publish_when_all_team_totals_are_missing(self):
+        with patch.dict(
+            os.environ, {sports_game_odds.API_KEY_ENV: "test-key"}
+        ), patch.object(
+            sports_game_odds,
+            "build_payload",
+            return_value={
+                "eventCount": 1,
+                "teamTotals": [{"awayTotal": None, "homeTotal": None}],
+            },
+        ):
+            with self.assertRaisesRegex(ValueError, "no DraftKings team total lines"):
+                sports_game_odds.main()
 
 
 if __name__ == "__main__":

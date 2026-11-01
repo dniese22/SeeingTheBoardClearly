@@ -94,7 +94,9 @@ scored with the DraftKings line. The daily **Update NFL Team Totals** workflow
 runs at 12:00 UTC and can also be started manually. To enable it, add an Actions
 repository secret named `SPORTSGAMEODDS_API_KEY`; the key is used only by the
 workflow and is never published with the static site. Pages deploys the
-generated JSON after the workflow completes.
+generated JSON after the workflow completes. The workflow also runs when its
+exporter or workflow definition changes on `main`, so new setup and exporter
+changes trigger an initial data fetch without waiting for the next daily run.
 
 The export covers games in the next 14 days. SportsGameOdds lists the free
 Amateur plan at 2,500 objects per month, 10 requests per minute, and a 10-minute

@@ -1636,8 +1636,11 @@ async function loadCurrentView() {
         sportsGameOddsTeamTotals
       );
       renderTable();
+      const teamTotalsErrorMessage = teamTotalsError
+        ? ` SportsGameOdds team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
+        : "";
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsError ? ` SportsGameOdds team totals unavailable: ${teamTotalsError.message}` : ""}`
+        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}`
         : "No upcoming matchups found.";
       return;
     }

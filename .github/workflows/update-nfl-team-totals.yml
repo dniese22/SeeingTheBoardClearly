@@ -1,6 +1,11 @@
 name: Update NFL Team Totals
 
 on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/update-nfl-team-totals.yml"
+      - "sports_game_odds.py"
   schedule:
     - cron: "0 12 * * *"
   workflow_dispatch: {}

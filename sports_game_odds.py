@@ -194,6 +194,18 @@ def main() -> None:
             "repository secret; do not commit the API key)."
         )
     payload = build_payload(api_key)
+    if not payload["teamTotals"]:
+        raise ValueError("SportsGameOdds returned no upcoming NFL games.")
+    available_lines = sum(
+        line is not None
+        for game in payload["teamTotals"]
+        for line in (game["awayTotal"], game["homeTotal"])
+    )
+    if not available_lines:
+        raise ValueError(
+            "SportsGameOdds returned no DraftKings team total lines for the "
+            "next 14 days; refusing to publish an empty totals file."
+        )
     content = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     size = len(content.encode("utf-8"))
     if size > MAX_JSON_BYTES:
