@@ -1138,7 +1138,14 @@ function getDisplayValue(row, column) {
     return `${team} (${line ?? "—"})${pointDiffDisplay}`;
   }
   if (column.type === "team") {
-    return getTeamName(row);
+    const teamName = getTeamName(row);
+    if (currentLeague === "CFB" && currentView !== "futures") {
+      const words = teamName.trim().split(/\s+/);
+      if (words.length === 2) {
+        return words.join("\n");
+      }
+    }
+    return teamName;
   }
   if (column.key === "avg_points_for_against") {
     const pointsFor = getMetricValue(row, "avg_points_for");
@@ -1293,6 +1300,10 @@ function renderTable() {
   headerRow.replaceChildren();
   const columns = getTableColumns();
   const table = document.getElementById("metricsTable");
+  table.classList.toggle(
+    "cfb-history",
+    currentLeague === "CFB" && currentView !== "futures"
+  );
   const historicalView = selectedTeam !== "";
   const measuringCanvas = document.createElement("canvas");
   const measuringContext = measuringCanvas.getContext("2d");
@@ -1314,6 +1325,21 @@ function renderTable() {
       headingContext,
       0
     );
+    if (
+      currentLeague === "CFB" &&
+      currentView !== "futures" &&
+      column.type === "team"
+    ) {
+      const widestTeamWord = Math.max(
+        0,
+        ...values.flatMap((value) =>
+          String(value)
+            .split(/\r?\n/)
+            .map((line) => measuringContext.measureText(line).width)
+        )
+      );
+      return Math.max(headingWidth, Math.ceil(widestTeamWord + 24));
+    }
     if (index === 0 && (column.type === "team" || column.type === "matchup")) {
       if (column.type === "matchup" && narrowTableViewport.matches) {
         const widestLine = Math.max(

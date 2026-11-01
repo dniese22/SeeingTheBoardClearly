@@ -44,6 +44,8 @@ active season, AP Top 25 uses the exact current poll; for historical seasons,
 it shows teams ranked in the AP Top 25 during that season. Current AP Rank
 comes from sportsdataverse-py's live ESPN AP poll feed and is shown for the
 active season; historical season rows do not have a current rank.
+In CFB Betting History, two-word team names wrap onto separate lines, and the
+Team column is sized to the wider word.
 
 CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
 `cfb_data.py` refreshes the history and next-game matchups. The hourly

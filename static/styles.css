@@ -375,6 +375,10 @@ h1 {
   white-space: pre-line;
 }
 
+#metricsTable.cfb-history [data-column-key="team_name"] .cell-content {
+  white-space: pre-line;
+}
+
 #metricsTable [data-column-key="over_pct"] .cell-content {
   white-space: pre-line;
 }
