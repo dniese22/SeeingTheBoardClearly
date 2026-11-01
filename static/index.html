@@ -12,6 +12,11 @@
   <div class="container">
     <h1>Seeing The Board Clearly</h1>
 
+    <div class="league-tabs" role="tablist" aria-label="Select league">
+      <button id="nflTab" type="button" role="tab" aria-selected="true">NFL</button>
+      <button id="cfbTab" type="button" role="tab" aria-selected="false">CFB</button>
+    </div>
+
     <div id="status" class="status" role="status" aria-live="polite">
       Loading...
     </div>
@@ -162,6 +167,14 @@
             <label for="teamSelect">Team:</label>
             <select id="teamSelect">
               <option value="">Loading teams...</option>
+            </select>
+          </div>
+
+          <div id="cfbTeamFilterControl" class="season-control" hidden>
+            <label for="cfbTeamFilter">CFB Teams:</label>
+            <select id="cfbTeamFilter">
+              <option value="all">All Power 4 + AP Top 25</option>
+              <option value="ap_top_25">AP Top 25</option>
             </select>
           </div>
 

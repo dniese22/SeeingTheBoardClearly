@@ -27,6 +27,29 @@ h1 {
   letter-spacing: 0.2px;
 }
 
+.league-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.league-tabs button {
+  min-width: 76px;
+  padding: 9px 16px;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 10px;
+  background: rgba(255,255,255,0.08);
+  color: #e5efff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.league-tabs button[aria-selected="true"] {
+  background: rgba(59,130,246,0.35);
+  border-color: rgba(147,197,253,0.6);
+  color: #ffffff;
+}
+
 /* Status */
 .status {
   margin: 10px 0 16px;

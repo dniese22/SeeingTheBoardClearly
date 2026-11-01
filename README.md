@@ -32,6 +32,28 @@ scoring differential and shows that team's scoring difference. A dash means
 ESPN has not published a line for that matchup. The FastAPI app also fetches
 lines when it starts.
 
+## College football
+
+The site has NFL and CFB tabs. CFB history is loaded with
+[sportsdataverse-py](https://py.sportsdataverse.org/)'s college-football
+schedule data, including its historical spread and total lines. The CFB tables
+include Power 4 teams (ACC, Big Ten, Big 12, and SEC) plus teams appearing in
+the AP Top 25. The CFB Teams filter defaults to AP Top 25 and switches between
+all eligible teams, AP Top 25 teams, and each Power 4 conference. For the
+active season, AP Top 25 uses the exact current poll; for historical seasons,
+it shows teams ranked in the AP Top 25 during that season. Current AP Rank
+comes from sportsdataverse-py's live ESPN AP poll feed and is shown for the
+active season; historical season rows do not have a current rank.
+
+CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
+`cfb_data.py` refreshes the history and next-game matchups. The hourly
+**Update CFB Betting Lines** workflow fetches current matchup odds from ESPN's
+public summary endpoint and publishes `static/cfbBettingLines.csv`. The CFB
+odds feed is undocumented and may change or omit lines for some games; a
+matchup without odds remains in Futures with blank line values. JSON exporters
+stop with an error before writing any file larger than 90 MiB, below GitHub's
+100 MB per-file limit.
+
 Betting History also includes an Avg Points For/Against column after Cover ATS,
 displaying the two averages on separate lines as `For: points for` and
 `Against: points against`. These averages

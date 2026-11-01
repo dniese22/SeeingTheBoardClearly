@@ -1,0 +1,38 @@
+event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
+401860908,Texas State,Boise State,DraftKings,-10.0,+12.5,+10,-12.5,-10,62.5,+340,+330,-440,-425,ok
+401856740,Alabama,LSU,DraftKings,-4.5,+4,+4.5,-4,-4.5,52.5,+150,+145,-180,-175,ok
+401856738,Arkansas,Auburn,,,,,,,,,,,,no_lines_available
+401856849,BYU,Utah,DraftKings,-4.5,+3,+4.5,-3,-4.5,48.5,+130,+145,-155,-175,ok
+401856851,Cincinnati,Houston,,,,,,,,,,,,no_lines_available
+401858285,Clemson,Syracuse,,,,,,,,,,,,no_lines_available
+401858286,Duke,NC State,,,,,,,,,,,,no_lines_available
+401858289,Florida State,Boston College,,,,,,,,,,,,no_lines_available
+401858513,Iowa,Northwestern,,,,,,,,,,,,no_lines_available
+401856853,Iowa State,Baylor,,,,,,,,,,,,no_lines_available
+401856745,Kentucky,Tennessee,DraftKings,-5.5,+6,+5.5,-6,-5.5,50.5,+170,+164,-205,-198,ok
+401858515,Maryland,Purdue,,,,,,,,,,,,no_lines_available
+401858290,Merrimack,Wake Forest,,,,,,,,,,,,no_lines_available
+401858511,Michigan State,Michigan,,,,,,,,,,,,no_lines_available
+401858510,Nebraska,Illinois,,,,,,,,,,,,no_lines_available
+401858292,North Carolina,UConn,,,,,,,,,,,,no_lines_available
+401856854,Oklahoma State,Kansas State,,,,,,,,,,,,no_lines_available
+401858514,Oregon,Ohio State,,,,,,,,,,,,no_lines_available
+401858516,Penn State,Washington,,,,,,,,,,,,no_lines_available
+401858517,Rutgers,Wisconsin,,,,,,,,,,,,no_lines_available
+401856855,TCU,Arizona,,,,,,,,,,,,no_lines_available
+401856743,Texas,Missouri,,,,,,,,,,,,no_lines_available
+401856744,Texas A&M,South Carolina,,,,,,,,,,,,no_lines_available
+401856850,UCF,Kansas,,,,,,,,,,,,no_lines_available
+401858512,UCLA,Minnesota,,,,,,,,,,,,no_lines_available
+401856742,Vanderbilt,Mississippi State,,,,,,,,,,,,no_lines_available
+401858288,Virginia Tech,SMU,DraftKings,-6.5,+7.5,+6.5,-7.5,-6.5,56.5,+225,+180,-278,-218,ok
+401856856,West Virginia,Texas Tech,,,,,,,,,,,,no_lines_available
+401856852,Colorado,Arizona State,,,,,,,,,,,,no_lines_available
+401856741,Georgia,Ole Miss,,,,,,,,,,,,no_lines_available
+401858287,Louisville,Georgia Tech,,,,,,,,,,,,no_lines_available
+401858291,Miami,Notre Dame,,,,,,,,,,,,no_lines_available
+401856739,Oklahoma,Florida,DraftKings,,+4,OFF,-4,OFF,48.5,+142,OFF,-170,OFF,ok
+401858295,California,Virginia,,,,,,,,,,,,no_lines_available
+401858293,Florida State,Pittsburgh,,,,,,,,,,,,no_lines_available
+401858299,Stanford,Virginia Tech,,,,,,,,,,,,no_lines_available
+401858518,USC,Indiana,,,,,,,,,,,,no_lines_available

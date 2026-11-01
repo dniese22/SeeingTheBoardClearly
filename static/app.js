@@ -39,10 +39,17 @@ const toggleIndicator = highPercentageToggle.querySelector(
 );
 const columnToggles = document.getElementById("columnToggles");
 const showAllColumnsButton = document.getElementById("showAllColumns");
+const nflTab = document.getElementById("nflTab");
+const cfbTab = document.getElementById("cfbTab");
+const cfbTeamFilterControl = document.getElementById("cfbTeamFilterControl");
+const cfbTeamFilter = document.getElementById("cfbTeamFilter");
 const narrowTableViewport = window.matchMedia("(max-width: 600px)");
 let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
 let seasons = [];
+let currentLeague = "NFL";
+let cfbTeamFilterValue = "ap_top_25";
+let latestTeamRows = [];
 let selectedTeam = "";
 let currentView = "percentages";
 let teamLocation = "overall";
@@ -59,9 +66,10 @@ let gamesValue = null;
 let gamesDebounceTimer = null;
 const GAMES_DEBOUNCE_MS = 250;
 
-// Cache key: "<season|all>:<lastN|full>" -> { rows, maxGames }
+// Cache key: "<league>:<season|all>:<lastN|full>" -> { rows, maxGames }
 const seasonMetricsCache = new Map();
 const columnVisibility = new Map();
+const POWER_FOUR_CONFERENCES = ["ACC", "BIG TEN", "BIG 12", "SEC"];
 const TEAM_KEYS = [
   "team_name",
   "team",
@@ -109,6 +117,7 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "implied_team_totals",
   "away_implied_total",
   "home_implied_total",
+  "is_ap_top_25",
 ]);
 
 // ------------------------------
@@ -158,6 +167,8 @@ function formatColumnLabel(key) {
     Team: "Team",
     abbr: "Team",
     team_abbr: "Team",
+    conference: "Conference",
+    ap_rank: "Current AP Rank",
     win_pct: "Win",
     over_pct: "Over",
     ats_pct: "Cover ATS",
@@ -267,21 +278,31 @@ function getTableColumns() {
     columns.push({ key: "team_name", label: "Team", type: "team" });
   }
 
-  getMetricKeys(metrics)
+  const metricColumns = getMetricKeys(metrics)
     .filter(
       (key) =>
         !["matchup", "winning_team", "covering_team"].includes(key) &&
         (currentView !== "futures" ||
           !["win_pct", "over_pct", "ats_pct"].includes(key))
     )
-    .forEach((key) => {
-      columns.push({
+    .map((key) => ({
         key,
         label: formatColumnLabel(key),
         type: isPercentageColumn(key) ? "percentage" : "metric",
-      });
-    });
-  if (currentView !== "futures") {
+      }));
+  if (currentView !== "futures" && currentLeague === "CFB") {
+    const averagePointsColumn = {
+      key: "avg_points_for_against",
+      label: "Avg Points For/Against",
+      type: "metric",
+    };
+    columns.push(...metricColumns.slice(0, 3));
+    columns.push(averagePointsColumn);
+    columns.push(...metricColumns.slice(3));
+  } else {
+    columns.push(...metricColumns);
+  }
+  if (currentView !== "futures" && currentLeague !== "CFB") {
     columns.push({
       key: "avg_points_for_against",
       label: "Avg Points For/Against",
@@ -430,43 +451,53 @@ async function fetchJSON(url, options = {}) {
 // Static data calls (no backend)
 // ------------------------------
 
-async function fetchSeasons() {
-  const data = await fetchJSON(`/data/seasons.json`);
+function leagueDataPath(league = currentLeague) {
+  return league === "CFB" ? "/data/cfb" : "/data";
+}
+
+async function fetchSeasons(league = currentLeague) {
+  const data = await fetchJSON(`${leagueDataPath(league)}/seasons.json`);
   return data;
 }
 
-async function fetchMetrics(season, lastN) {
-  const key = `${season ?? "all"}:${lastN ?? "full"}`;
+async function fetchMetrics(season, lastN, league = currentLeague) {
+  const key = `${league}:${season ?? "all"}:${lastN ?? "full"}`;
   if (seasonMetricsCache.has(key)) {
     return seasonMetricsCache.get(key);
   }
   const seasonPath = season ?? "all";
   const lastNPath = lastN ?? "full";
-  const url = `/data/${seasonPath}/${lastNPath}.json`;
+  const url = `${leagueDataPath(league)}/${seasonPath}/${lastNPath}.json`;
   const data = await fetchJSON(url, { cache: "no-store" });
   seasonMetricsCache.set(key, data);
   return data;
 }
 
-async function fetchFutures() {
-  return fetchJSON("/data/futures.json", { cache: "no-store" });
+async function fetchFutures(league = currentLeague) {
+  return fetchJSON(`${leagueDataPath(league)}/futures.json`, { cache: "no-store" });
 }
 
-async function fetchNFLBettingLines() {
-  const response = await fetch("./nflBettingLines.csv", { cache: "no-store" });
+async function fetchBettingLines(league = currentLeague) {
+  const filename = league === "CFB" ? "cfbBettingLines.csv" : "nflBettingLines.csv";
+  const response = await fetch(`./${filename}`, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error(`NFL betting lines CSV: HTTP ${response.status}`);
+    throw new Error(`${league} betting lines CSV: HTTP ${response.status}`);
   }
   const csv = await response.text();
   const records = parseCSV(csv);
-  return new Map(
-    records
-      .filter((row) => row.away_team && row.home_team)
-      .map((row) => [
+  const lines = new Map();
+  records
+    .filter((row) => row.away_team && row.home_team)
+    .forEach((row) => {
+      if (row.event_id) {
+        lines.set(String(row.event_id), row);
+      }
+      lines.set(
         `${canonicalTeamCode(row.away_team)}@${canonicalTeamCode(row.home_team)}`,
-        row,
-      ])
-  );
+        row
+      );
+    });
+  return lines;
 }
 
 function parseCSV(csv) {
@@ -573,7 +604,9 @@ function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
 
 function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
   const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
-  const metricKeys = getMetricKeys(seasonRows);
+  const metricKeys = getMetricKeys(seasonRows).filter(
+    (key) => key !== "conference" && key !== "ap_rank"
+  );
 
   function leadingTeam(awayTeam, homeTeam, awayValue, homeValue) {
     const awayPercentage = Number(awayValue);
@@ -591,12 +624,16 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
       : { team: homeTeam, percentage: homePercentage };
   }
 
-  return games.map(({ away_team: awayTeam, home_team: homeTeam }) => {
+  return games.map((game) => {
+    const awayTeam = game.away_team;
+    const homeTeam = game.home_team;
     const awayStats = teamStats.get(awayTeam);
     const homeStats = teamStats.get(homeTeam);
-    const bettingLine = bettingLines.get(
-      `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
-    );
+    const bettingLine =
+      (game.event_id && bettingLines.get(String(game.event_id))) ??
+      bettingLines.get(
+        `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
+      );
     const matchup = {
       matchup: `${awayTeam} @ ${homeTeam}`,
       away_team: awayTeam,
@@ -724,6 +761,50 @@ function buildFuturesMetrics(games, seasonRows, bettingLines = new Map()) {
 // Dropdown initialization
 // ------------------------------
 
+function cfbTeamMatchesFilter(row) {
+  if (currentLeague !== "CFB" || cfbTeamFilterValue === "all") {
+    return currentLeague !== "CFB" ||
+      POWER_FOUR_CONFERENCES.includes(String(row.conference ?? "").toUpperCase()) ||
+      row.is_ap_top_25 === true ||
+      (Number(row.ap_rank) >= 1 && Number(row.ap_rank) <= 25);
+  }
+  if (cfbTeamFilterValue === "ap_top_25") {
+    if (Object.prototype.hasOwnProperty.call(row, "ap_rank")) {
+      return Number(row.ap_rank) >= 1 && Number(row.ap_rank) <= 25;
+    }
+    return row.is_ap_top_25 === true;
+  }
+  return String(row.conference ?? "").toUpperCase() === cfbTeamFilterValue;
+}
+
+function cfbGameMatchesFilter(game) {
+  if (currentLeague !== "CFB") {
+    return true;
+  }
+  const teams = [
+    { conference: game.away_conference, rank: game.away_ap_rank },
+    { conference: game.home_conference, rank: game.home_ap_rank },
+  ];
+  if (cfbTeamFilterValue === "all") {
+    return teams.some(
+      (team) =>
+        POWER_FOUR_CONFERENCES.includes(
+          String(team.conference ?? "").toUpperCase()
+        ) ||
+        (Number(team.rank) >= 1 && Number(team.rank) <= 25)
+    );
+  }
+  if (cfbTeamFilterValue === "ap_top_25") {
+    return teams.some(
+      (team) => Number(team.rank) >= 1 && Number(team.rank) <= 25
+    );
+  }
+  return teams.some(
+    (team) =>
+      String(team.conference ?? "").toUpperCase() === cfbTeamFilterValue
+  );
+}
+
 function updateViewUI() {
   const futuresView = currentView === "futures";
   tableTitle.textContent = futuresView
@@ -734,8 +815,11 @@ function updateViewUI() {
   gamesCard.hidden = false;
   teamControl.hidden = futuresView;
   seasonControl.hidden = futuresView;
+  cfbTeamFilterControl.hidden = currentLeague !== "CFB";
   teamLocationToggle.hidden = futuresView;
   seasonSelect.disabled = !futuresView && selectedTeam !== "";
+  nflTab.setAttribute("aria-selected", String(currentLeague === "NFL"));
+  cfbTab.setAttribute("aria-selected", String(currentLeague === "CFB"));
   overallLocationButton.setAttribute(
     "aria-pressed",
     String(teamLocation === "overall")
@@ -780,6 +864,7 @@ function populateTeamDropdown(teamRows) {
   const teams = [
     ...new Set(
       teamRows
+        .filter(cfbTeamMatchesFilter)
         .map(getTeamName)
         .filter((name) => name && name !== "Unknown")
     ),
@@ -790,6 +875,25 @@ function populateTeamDropdown(teamRows) {
     option.textContent = team;
     teamSelect.appendChild(option);
   });
+}
+
+function populateCfbTeamFilter() {
+  const options = [
+    ["all", "All Power 4 + AP Top 25"],
+    ["ap_top_25", "AP Top 25"],
+    ...POWER_FOUR_CONFERENCES.map((conference) => [
+      conference,
+      conference === "BIG TEN" ? "Big Ten" : conference === "BIG 12" ? "Big 12" : conference,
+    ]),
+  ];
+  cfbTeamFilter.replaceChildren();
+  options.forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    cfbTeamFilter.appendChild(option);
+  });
+  cfbTeamFilter.value = cfbTeamFilterValue;
 }
 
 // ------------------------------
@@ -1378,29 +1482,42 @@ function applyPercentageFilter() {
 async function loadCurrentView() {
   const version = ++requestVersion;
   const view = currentView;
+  const league = currentLeague;
   const team = view === "percentages" ? selectedTeam : "";
   const season = Number(seasonSelect.value);
 
   try {
     if (view === "futures") {
       statusEl.textContent = "Loading betting futures...";
-      const futures = await fetchFutures();
-      if (version !== requestVersion || currentView !== view) {
+      const futures = await fetchFutures(league);
+      if (
+        version !== requestVersion ||
+        currentView !== view ||
+        currentLeague !== league
+      ) {
         return;
       }
       let bettingLines = new Map();
       let bettingLinesError = null;
       try {
-        bettingLines = await fetchNFLBettingLines();
+        bettingLines = await fetchBettingLines(league);
       } catch (error) {
         console.error(error);
         bettingLinesError = error;
       }
-      if (version !== requestVersion || currentView !== view) {
+      if (
+        version !== requestVersion ||
+        currentView !== view ||
+        currentLeague !== league
+      ) {
         return;
       }
-      const full = await fetchMetrics(futures.season, null);
-      if (version !== requestVersion || currentView !== view) {
+      const full = await fetchMetrics(futures.season, null, league);
+      if (
+        version !== requestVersion ||
+        currentView !== view ||
+        currentLeague !== league
+      ) {
         return;
       }
       setGamesBounds(full.maxGames);
@@ -1408,13 +1525,17 @@ async function loadCurrentView() {
       const seasonMetrics =
         lastN === null
           ? full
-          : await fetchMetrics(futures.season, lastN);
-      if (version !== requestVersion || currentView !== view) {
+          : await fetchMetrics(futures.season, lastN, league);
+      if (
+        version !== requestVersion ||
+        currentView !== view ||
+        currentLeague !== league
+      ) {
         return;
       }
 
       metrics = buildFuturesMetrics(
-        futures.games,
+        futures.games.filter(cfbGameMatchesFilter),
         seasonMetrics.rows,
         bettingLines
       );
@@ -1432,10 +1553,11 @@ async function loadCurrentView() {
     statusEl.textContent = team
       ? `Loading historical statistics for ${team}...`
       : `Loading metrics for season ${season}...`;
-    const full = await fetchMetrics(team ? null : season, null);
+    const full = await fetchMetrics(team ? null : season, null, league);
     if (
       version !== requestVersion ||
       currentView !== view ||
+      currentLeague !== league ||
       selectedTeam !== team
     ) {
       return;
@@ -1445,10 +1567,11 @@ async function loadCurrentView() {
     const result =
       lastN === null
         ? full
-        : await fetchMetrics(team ? null : season, lastN);
+        : await fetchMetrics(team ? null : season, lastN, league);
     if (
       version !== requestVersion ||
       currentView !== view ||
+      currentLeague !== league ||
       selectedTeam !== team
     ) {
       return;
@@ -1457,7 +1580,7 @@ async function loadCurrentView() {
       ? result.rows
           .filter((row) => getTeamName(row) === team)
           .sort((a, b) => Number(b.season) - Number(a.season))
-      : result.rows;
+      : result.rows.filter(cfbTeamMatchesFilter);
     renderTable();
     const viewType = team ? "seasons" : "teams";
     statusEl.textContent =
@@ -1477,6 +1600,25 @@ async function loadCurrentView() {
 
 function handleTeamChange() {
   selectedTeam = teamSelect.value;
+  updateViewUI();
+  loadCurrentView();
+}
+
+function handleLeagueChange(league) {
+  if (currentLeague === league) {
+    return;
+  }
+  currentLeague = league;
+  selectedTeam = "";
+  cfbTeamFilterValue = "ap_top_25";
+  updateViewUI();
+  initializeLeagueData(league);
+}
+
+function handleCfbTeamFilterChange() {
+  cfbTeamFilterValue = cfbTeamFilter.value;
+  selectedTeam = "";
+  populateTeamDropdown(latestTeamRows);
   updateViewUI();
   loadCurrentView();
 }
@@ -1534,6 +1676,9 @@ window.addEventListener("resize", () => {
 });
 teamSelect.addEventListener("change", handleTeamChange);
 seasonSelect.addEventListener("change", loadCurrentView);
+nflTab.addEventListener("click", () => handleLeagueChange("NFL"));
+cfbTab.addEventListener("click", () => handleLeagueChange("CFB"));
+cfbTeamFilter.addEventListener("change", handleCfbTeamFilterChange);
 percentagesViewButton.addEventListener("click", () => {
   handleViewChange("percentages");
 });
@@ -1573,27 +1718,43 @@ if (showAllColumnsButton) {
 // Application initialization
 // ------------------------------
 
-async function init() {
+async function initializeLeagueData(league) {
+  const version = ++requestVersion;
   try {
-    statusEl.textContent = "Loading seasons...";
-    seasons = await fetchSeasons();
+    statusEl.textContent = `Loading ${league} seasons...`;
+    seasons = await fetchSeasons(league);
+    if (version !== requestVersion || currentLeague !== league) {
+      return;
+    }
     if (!seasons.length) {
-      throw new Error("No seasons returned by the API.");
+      throw new Error(`No ${league} seasons returned by the data source.`);
     }
     populateSeasonDropdown();
     const latestSeason = seasons[seasons.length - 1];
     statusEl.textContent =
-      `Loading teams for season ${latestSeason}...`;
-    const latest = await fetchMetrics(latestSeason, null);
-    populateTeamDropdown(latest.rows);
+      `Loading ${league} teams for season ${latestSeason}...`;
+    const latest = await fetchMetrics(latestSeason, null, league);
+    if (version !== requestVersion || currentLeague !== league) {
+      return;
+    }
+    latestTeamRows = latest.rows;
+    populateCfbTeamFilter();
+    populateTeamDropdown(latestTeamRows);
     selectedTeam = "";
     updateViewUI();
     setGamesBounds(latest.maxGames);
-    metrics = latest.rows;
+    if (currentView === "futures") {
+      loadCurrentView();
+      return;
+    }
+    metrics = latest.rows.filter(cfbTeamMatchesFilter);
     renderTable();
     statusEl.textContent =
-      `Loaded ${metrics.length} teams for ${latestSeason}.`;
+      `Loaded ${metrics.length} ${league} teams for ${latestSeason}.`;
   } catch (error) {
+    if (version !== requestVersion || currentLeague !== league) {
+      return;
+    }
     console.error(error);
     statusEl.textContent = `Failed: ${error.message}`;
   }
@@ -1605,4 +1766,5 @@ updateRiskUI(
 updateGamesUI();
 updateToggleUI();
 styleColumnControls();
-init();
+populateCfbTeamFilter();
+initializeLeagueData("NFL");

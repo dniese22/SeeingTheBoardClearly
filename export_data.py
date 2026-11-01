@@ -21,6 +21,7 @@ from data_logic import (
 
 REPO_ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = REPO_ROOT / "static" / "data"
+MAX_JSON_BYTES = 90 * 1024 * 1024
 
 
 def to_payload(out_df: pl.DataFrame, max_games: int) -> dict:
@@ -30,9 +31,15 @@ def to_payload(out_df: pl.DataFrame, max_games: int) -> dict:
 
 
 def write_json(path: Path, payload) -> None:
+    content = json.dumps(payload, separators=(",", ":"), allow_nan=False)
+    size = len(content.encode("utf-8"))
+    if size > MAX_JSON_BYTES:
+        raise ValueError(
+            f"Refusing to write {path}: {size} bytes exceeds the "
+            f"{MAX_JSON_BYTES}-byte GitHub-safe JSON limit."
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, separators=(",", ":"))
+    path.write_text(content, encoding="utf-8")
 
 
 def export_full_and_windows(schedules: pl.DataFrame, folder: Path) -> int:

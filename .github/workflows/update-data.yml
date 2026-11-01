@@ -23,10 +23,15 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install nflreadpy polars
+        run: |
+          pip install nflreadpy polars
+          pip install --pre sportsdataverse
 
       - name: Generate static data
         run: python export_data.py
+
+      - name: Generate CFB data
+        run: python cfb_data.py
 
       - name: Commit and push updated data
         run: |
