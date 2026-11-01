@@ -80,3 +80,25 @@ is public and requires no API key. It currently supplies DraftKings lines for
 some upcoming games; odds may not be available for every game. The endpoint is
 undocumented, so its availability or response format may change. The workflow
 fails instead of publishing an empty odds CSV when no lines are returned.
+
+## NFL team score totals
+
+The NFL **Betting Futures** table shows SportsGameOdds' DraftKings team score
+total (over/under) line for each team's next-game matchup. The exporter requests
+only the home- and away-team full-game score over/under outcomes and writes
+DraftKings' bookmaker-specific lines to `static/nflTeamTotals.json`. It does
+not substitute provider consensus values when a DraftKings line is unavailable.
+These replace the formula-derived implied team totals in NFL Futures; the
+separate average vs. team total column compares each team's historical points
+scored with the DraftKings line. The daily **Update NFL Team Totals** workflow
+runs at 12:00 UTC and can also be started manually. To enable it, add an Actions
+repository secret named `SPORTSGAMEODDS_API_KEY`; the key is used only by the
+workflow and is never published with the static site. Pages deploys the
+generated JSON after the workflow completes.
+
+The export covers games in the next 14 days. SportsGameOdds lists the free
+Amateur plan at 2,500 objects per month, 10 requests per minute, and a 10-minute
+provider update frequency. This site requests data once daily, so published
+lines may be stale between updates. Lines are not guaranteed to be available
+for every team or game. The exporter rejects JSON above 90 MiB to stay below
+GitHub's 100 MB per-file limit.
