@@ -58,7 +58,14 @@ def canonicalize_schedules(schedules: pl.DataFrame) -> pl.DataFrame:
     for key, candidates in aliases.items():
         source = _column(columns, *candidates)
         if source is not None:
-            expression = pl.col(source).alias(key)
+            expression = pl.col(source)
+            if key == "spread_line" and source in (
+                "home_team_spread",
+                "home_spread",
+            ):
+                # The shared metrics expect the home margin's cover threshold.
+                expression = -expression
+            expression = expression.alias(key)
         else:
             expression = pl.lit(None).alias(key)
         expressions.append(expression)
