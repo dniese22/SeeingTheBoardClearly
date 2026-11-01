@@ -1304,6 +1304,9 @@ function renderTable() {
     "cfb-history",
     currentLeague === "CFB" && currentView !== "futures"
   );
+  const displayRows = metrics.map((row) =>
+    columns.map((column) => getDisplayValue(row, column))
+  );
   const historicalView = selectedTeam !== "";
   const measuringCanvas = document.createElement("canvas");
   const measuringContext = measuringCanvas.getContext("2d");
@@ -1319,7 +1322,7 @@ function renderTable() {
     table.querySelector("th") ?? table
   ).font;
   const columnWidths = columns.map((column, index) => {
-    const values = metrics.map((row) => getDisplayValue(row, column));
+    const values = displayRows.map((row) => row[index]);
     const headingWidth = getColumnWidth(
       [column.label],
       headingContext,
@@ -1408,10 +1411,11 @@ function renderTable() {
     applyColumnVisibility();
     return;
   }
-  metrics.forEach((data) => {
+  displayRows.forEach((values, rowIndex) => {
+    const data = metrics[rowIndex];
     const row = document.createElement("tr");
-    columns.forEach((column) => {
-      const value = getDisplayValue(data, column);
+    columns.forEach((column, columnIndex) => {
+      const value = values[columnIndex];
       const percentageColumn =
         column.type === "percentage" ||
         (column.type === "team-pick" && currentView === "futures");

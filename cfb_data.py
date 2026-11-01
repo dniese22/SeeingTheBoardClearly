@@ -183,25 +183,14 @@ def _eligible_team_keys(metadata: dict[tuple[int, str], dict]) -> set[tuple[int,
     }
 
 
-def _add_metadata(rows: list[dict], metadata: dict[tuple[int, str], dict]) -> list[dict]:
-    enriched = []
-    for row in rows:
-        key = (int(row["season"]), str(row["team"]))
-        info = metadata.get(key)
-        if info is not None:
-            enriched_row = {**row, **info}
-            enriched.append(enriched_row)
-    return enriched
-
-
 def _payload(schedules: pl.DataFrame, metadata: dict, eligible: set, last_n=None):
     result, max_games = compute_team_metrics(schedules, last_n=last_n)
-    rows = [
-        row
-        for row in result.to_dicts()
-        if (int(row["season"]), str(row["team"])) in eligible
-    ]
-    return {"maxGames": int(max_games), "rows": _add_metadata(rows, metadata)}
+    rows = []
+    for row in result.to_dicts():
+        key = (int(row["season"]), str(row["team"]))
+        if key in eligible:
+            rows.append({**row, **metadata[key]})
+    return {"maxGames": int(max_games), "rows": rows}
 
 
 def _write_json(path: Path, payload: object) -> None:

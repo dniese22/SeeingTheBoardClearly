@@ -214,6 +214,15 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "over": pl.col("over_game"),
         "ats": pl.col("ats"),
     }
+    averages = {
+        "win_pct": "win",
+        "over_pct": "over_game",
+        "ats_pct": "ats",
+        "avg_points_for": "points_for",
+        "avg_points_against": "points_against",
+        "over_line_diff": "over_line_diff",
+        "point_diff": "point_diff",
+    }
     aggregations = {
         "games": pl.len(),
         "win_pct": metrics["win"].mean(),
@@ -224,37 +233,17 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "avg_points_against": pl.col("points_against").mean(),
         "over_line_diff": pl.col("over_line_diff").mean(),
         "point_diff": pl.col("point_diff").mean(),
-        "home_avg_points_for": pl.col("points_for")
-        .filter(pl.col("venue") == "home")
-        .mean(),
-        "home_avg_points_against": pl.col("points_against")
-        .filter(pl.col("venue") == "home")
-        .mean(),
-        "home_win_pct": metrics["win"].filter(pl.col("venue") == "home").mean(),
-        "home_over_pct": metrics["over"].filter(pl.col("venue") == "home").mean(),
-        "home_ats_pct": metrics["ats"].filter(pl.col("venue") == "home").mean(),
-        "home_over_line_diff": pl.col("over_line_diff")
-        .filter(pl.col("venue") == "home")
-        .mean(),
-        "home_point_diff": pl.col("point_diff")
-        .filter(pl.col("venue") == "home")
-        .mean(),
-        "away_win_pct": metrics["win"].filter(pl.col("venue") == "away").mean(),
-        "away_over_pct": metrics["over"].filter(pl.col("venue") == "away").mean(),
-        "away_ats_pct": metrics["ats"].filter(pl.col("venue") == "away").mean(),
-        "away_avg_points_for": pl.col("points_for")
-        .filter(pl.col("venue") == "away")
-        .mean(),
-        "away_avg_points_against": pl.col("points_against")
-        .filter(pl.col("venue") == "away")
-        .mean(),
-        "away_over_line_diff": pl.col("over_line_diff")
-        .filter(pl.col("venue") == "away")
-        .mean(),
-        "away_point_diff": pl.col("point_diff")
-        .filter(pl.col("venue") == "away")
-        .mean(),
     }
+    for venue in ("home", "away"):
+        venue_filter = pl.col("venue") == venue
+        aggregations.update(
+            {
+                f"{venue}_{name}": pl.col(column)
+                .filter(venue_filter)
+                .mean()
+                for name, column in averages.items()
+            }
+        )
     for venue in ("overall", "home", "away"):
         venue_filter = (
             pl.lit(True) if venue == "overall" else pl.col("venue") == venue
