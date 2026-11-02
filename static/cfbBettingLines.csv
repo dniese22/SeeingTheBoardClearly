@@ -1,36 +1,36 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401856740,Alabama,LSU,DraftKings,-5.5,+4,+5.5,-4,-5.5,52.5,+150,+170,-180,-205,ok
+401856740,Alabama,LSU,DraftKings,-5.5,+4,+5.5,-4,-5.5,52.5,+150,+185,-180,-225,ok
 401856738,Arkansas,Auburn,DraftKings,-10.5,+12.5,+10.5,-12.5,-10.5,50.5,+340,+330,-440,-425,ok
 401856849,BYU,Utah,DraftKings,-5.5,+3,+5.5,-3,-5.5,47.5,+130,+180,-155,-218,ok
 401860911,Boise State,Colorado State,DraftKings,17.5,-19.5,-17.5,+19.5,+17.5,68.5,-1200,-1000,+750,+650,ok
 401856851,Cincinnati,Houston,DraftKings,-11.5,+10.5,+11.5,-10.5,-11.5,62.5,+320,+340,-410,-440,ok
 401858285,Clemson,Syracuse,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,49.5,-115,-120,-105,+100,ok
-401858286,Duke,NC State,DraftKings,6.0,-5.5,-6,+5.5,+6,50.5,-205,-230,+170,+190,ok
+401858286,Duke,NC State,DraftKings,4.5,-5.5,-4.5,+5.5,+4.5,50.5,-205,-205,+170,+170,ok
 401858289,Florida State,Boston College,DraftKings,6.5,-6.5,-6.5,+6.5,+6.5,52.5,-238,-258,+195,+210,ok
 401858513,Iowa,Northwestern,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,44.5,+110,+105,-130,-125,ok
 401856853,Iowa State,Baylor,DraftKings,-9.5,+9.5,+9.5,-9.5,-9.5,50.5,+260,+295,-325,-375,ok
-401856745,Kentucky,Tennessee,DraftKings,-6.0,+6,+6,-6,-6,51.5,+170,+170,-205,-205,ok
+401856745,Kentucky,Tennessee,DraftKings,-6.5,+6,+6.5,-6,-6.5,50.5,+170,+200,-205,-245,ok
 401858515,Maryland,Purdue,DraftKings,-6.5,+7,+6.5,-7,-6.5,57.5,+190,+200,-230,-245,ok
 401858290,Merrimack,Wake Forest,,,,,,,,,,,,no_lines_available
 401858511,Michigan State,Michigan,DraftKings,-12.5,+18.5,+12.5,-18.5,-12.5,39.5,+625,+410,-950,-550,ok
 401858510,Nebraska,Illinois,DraftKings,4.5,-6,-4.5,+6,+4.5,49.5,-218,-198,+180,+164,ok
-401864533,New Mexico,Nevada,DraftKings,10.5,-12.5,-10.5,+12.5,+10.5,38.5,-455,-410,+350,+320,ok
+401864533,New Mexico,Nevada,DraftKings,10.0,-12.5,-10,+12.5,+10,38.5,-455,-410,+350,+320,ok
 401858292,North Carolina,UConn,DraftKings,7.0,-8.5,-7,+8.5,+7,54.5,-325,-278,+260,+225,ok
 401856854,Oklahoma State,Kansas State,DraftKings,3.5,-6.5,-3.5,+6.5,+3.5,62.5,-192,-175,+160,+145,ok
 401858514,Oregon,Ohio State,DraftKings,-7.0,+6,+7,-6,-7,48.5,+195,+225,-238,-278,ok
 401858516,Penn State,Washington,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,44.5,+102,+102,-122,-122,ok
 401858517,Rutgers,Wisconsin,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,45.5,+525,+600,-750,-900,ok
 401856855,TCU,Arizona,DraftKings,-9.5,+9.5,+9.5,-9.5,-9.5,43.5,+295,+285,-375,-360,ok
-401856743,Texas,Missouri,DraftKings,2.5,-3.5,-2.5,+3.5,+2.5,44.5,-170,-142,+142,+120,ok
-401856744,Texas A&M,South Carolina,DraftKings,-7.0,+6.5,+7,-6.5,-7,51.5,+180,+235,-218,-290,ok
+401856743,Texas,Missouri,DraftKings,3.0,-3.5,-3,+3.5,+3,43.5,-170,-148,+142,+124,ok
+401856744,Texas A&M,South Carolina,DraftKings,-7.5,+6.5,+7.5,-6.5,-7.5,51.5,+180,+235,-218,-290,ok
 401856850,UCF,Kansas,DraftKings,-3.0,+2.5,+3,-2.5,-3,48.5,+110,+130,-130,-155,ok
 401858512,UCLA,Minnesota,DraftKings,6.0,-6.5,-6,+6.5,+6,39.5,-238,-238,+195,+195,ok
-401856742,Vanderbilt,Mississippi State,DraftKings,-2.5,+3,+2.5,-3,-2.5,48.5,+114,+114,-135,-135,ok
+401856742,Vanderbilt,Mississippi State,DraftKings,-2.5,+3,+2.5,-3,-2.5,48.5,+114,+124,-135,-148,ok
 401858288,Virginia Tech,SMU,DraftKings,-6.5,+7.5,+6.5,-7.5,-6.5,54.5,+225,+185,-278,-225,ok
 401856852,Colorado,Arizona State,DraftKings,-3.5,+4,+3.5,-4,-3.5,48.5,+142,+145,-170,-175,ok
 401856741,Georgia,Ole Miss,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,56.5,-205,-170,+170,+142,ok
 401858287,Louisville,Georgia Tech,DraftKings,14.5,-13.5,-14.5,+13.5,+14.5,60.5,-600,-675,+440,+490,ok
-401858291,Miami,Notre Dame,DraftKings,-4.5,+7.5,+4.5,-7.5,-4.5,57.5,+200,+180,-245,-218,ok
+401858291,Miami,Notre Dame,DraftKings,-5.5,+7.5,+5.5,-7.5,-5.5,57.5,+200,+180,-245,-218,ok
 401856739,Oklahoma,Florida,DraftKings,-7.0,+4,+7,-4,-7,45.5,+142,+210,-170,-258,ok
 401856856,West Virginia,Texas Tech,DraftKings,-17.5,+17.5,+17.5,-17.5,-17.5,63.5,+525,+600,-750,-900,ok
 401858295,California,Virginia,,,,,,,,,,,,no_lines_available
