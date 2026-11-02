@@ -1,6 +1,10 @@
 # SeeingTheBoardClear
 This repository is for code for a website to view betting trends.
 
+NFL and CFB Betting History is maintained from the 2016 season onward.
+Seasonal data pulls and exports use that cutoff; older season exports are not
+retained.
+
 ## NFL odds export
 
 GitHub Actions runs hourly at the top of each UTC hour to fetch public NFL

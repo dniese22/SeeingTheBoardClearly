@@ -5,7 +5,6 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-import nflreadpy as nfl
 import polars as pl
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +15,7 @@ from nfl_betting_lines import (
     pull_nfl_betting_lines,
     pull_nfl_betting_lines_on_startup,
 )
-from data_logic import compute_opponent_records
+from data_logic import compute_opponent_records, load_schedules
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 logger = logging.getLogger(__name__)
@@ -76,8 +75,8 @@ METRIC_DEFINITIONS = {
 
 @lru_cache(maxsize=1)
 def _team_metrics(_hour: int) -> pl.DataFrame:
-    """Per-season, per-team win/over/ATS rates for every season. Cached; `_hour` is the cache key."""
-    schedules = nfl.load_schedules(seasons=True)
+    """Per-season, per-team win/over/ATS rates since 2016; cached hourly."""
+    schedules = load_schedules()
     schedule_cols = [column for column in schedules.columns if column not in EXCLUDED_SCHEDULE_COLS]
     games = (
         schedules.select(schedule_cols)

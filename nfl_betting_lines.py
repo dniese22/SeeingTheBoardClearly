@@ -99,7 +99,7 @@ def pull_nfl_betting_lines(now: datetime | None = None) -> pl.DataFrame:
         raise ValueError("'now' must include timezone information.")
     now = now.astimezone(timezone.utc)
     season = int(nfl.get_current_season())
-    schedules = nfl.load_schedules(seasons=True)
+    schedules = nfl.load_schedules(seasons=season)
     selected_games = _next_unplayed_games(schedules, season, now)
     if not selected_games:
         raise RuntimeError(f"No unplayed NFL games with ESPN IDs found for season {season}.")

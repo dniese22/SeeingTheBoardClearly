@@ -7,10 +7,13 @@ import polars as pl
 
 logger = logging.getLogger(__name__)
 
+MIN_DATA_SEASON = 2016
+
 
 def load_schedules() -> pl.DataFrame:
-    """Fresh, uncached load — the Action runs once and exits."""
-    return nfl.load_schedules(seasons=True)
+    """Fresh, uncached schedules load from the minimum supported season onward."""
+    seasons = range(MIN_DATA_SEASON, int(nfl.get_current_season()) + 1)
+    return nfl.load_schedules(seasons=list(seasons))
 
 
 def get_seasons(schedules: pl.DataFrame) -> list[int]:

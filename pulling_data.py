@@ -3,6 +3,7 @@ from pathlib import Path
 
 import nflreadpy as nfl
 import polars as pl
+from data_logic import MIN_DATA_SEASON
 
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "pulled_data"
@@ -19,8 +20,13 @@ LOADERS = {
 
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    seasons = list(
+        range(MIN_DATA_SEASON, int(nfl.get_current_season()) + 1)
+    )
 
     for name, (loader, options) in LOADERS.items():
+        if options.get("seasons") is True:
+            options = {**options, "seasons": seasons}
         data: pl.DataFrame = loader(**options)
         output_path = OUTPUT_DIR / f"{name}.csv"
         data.write_csv(output_path)

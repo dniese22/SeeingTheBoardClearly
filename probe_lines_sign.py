@@ -1,6 +1,6 @@
-import nflreadpy as nfl
+from data_logic import load_schedules
 
-df = nfl.load_schedules(seasons=True)
+df = load_schedules()
 
 pdf = df.filter(
     df["away_score"].is_not_null()
