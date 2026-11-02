@@ -21,6 +21,101 @@ def get_seasons(schedules: pl.DataFrame) -> list[int]:
     )
 
 
+def _season_team_records(schedules: pl.DataFrame) -> pl.DataFrame:
+    played_games = (
+        schedules.select(
+            "season",
+            "home_team",
+            "away_team",
+            "home_score",
+            "away_score",
+        )
+        .with_columns(
+            pl.col("home_score").cast(pl.Float64, strict=False),
+            pl.col("away_score").cast(pl.Float64, strict=False),
+        )
+        .filter(
+            pl.col("season").is_not_null()
+            & pl.col("home_team").is_not_null()
+            & pl.col("away_team").is_not_null()
+            & pl.col("home_score").is_not_null()
+            & pl.col("away_score").is_not_null()
+        )
+    )
+    team_games = pl.concat(
+        [
+            played_games.select(
+                "season",
+                team=pl.col("home_team"),
+                win=pl.col("home_score") > pl.col("away_score"),
+                loss=pl.col("home_score") < pl.col("away_score"),
+            ),
+            played_games.select(
+                "season",
+                team=pl.col("away_team"),
+                win=pl.col("away_score") > pl.col("home_score"),
+                loss=pl.col("away_score") < pl.col("home_score"),
+            ),
+        ]
+    )
+    return team_games.group_by("season", "team").agg(
+        wins=pl.col("win").sum(),
+        losses=pl.col("loss").sum(),
+    )
+
+
+def compute_opponent_records(schedules: pl.DataFrame) -> pl.DataFrame:
+    """Return each team's full-season opponent W-L, counting each matchup."""
+    played_games = (
+        schedules.select(
+            "season",
+            "home_team",
+            "away_team",
+            "home_score",
+            "away_score",
+        )
+        .with_columns(
+            pl.col("home_score").cast(pl.Float64, strict=False),
+            pl.col("away_score").cast(pl.Float64, strict=False),
+        )
+        .filter(
+            pl.col("season").is_not_null()
+            & pl.col("home_team").is_not_null()
+            & pl.col("away_team").is_not_null()
+            & pl.col("home_score").is_not_null()
+            & pl.col("away_score").is_not_null()
+        )
+    )
+    team_games = pl.concat(
+        [
+            played_games.select(
+                "season",
+                team=pl.col("home_team"),
+                opponent=pl.col("away_team"),
+            ),
+            played_games.select(
+                "season",
+                team=pl.col("away_team"),
+                opponent=pl.col("home_team"),
+            ),
+        ]
+    )
+    opponent_records = _season_team_records(schedules).select(
+        "season",
+        opponent=pl.col("team"),
+        opponent_wins=pl.col("wins"),
+        opponent_losses=pl.col("losses"),
+    )
+    return (
+        team_games.join(opponent_records, on=["season", "opponent"], how="left")
+        .group_by("season", "team")
+        .agg(
+            opponent_wins=pl.col("opponent_wins").sum(),
+            opponent_losses=pl.col("opponent_losses").sum(),
+        )
+    )
+
+
 def schedule_kickoff_utc(gameday: object, gametime: object) -> datetime:
     game_date = date.fromisoformat(str(gameday)[:10])
     start_time = (
@@ -158,6 +253,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         *order_expressions,
         season=pl.col("season"),
         team=pl.col("home_team"),
+        opponent=pl.col("away_team"),
         venue=pl.lit("home"),
         win=pl.col("result_num") > 0,
         over_game=over_game,
@@ -175,6 +271,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         *order_expressions,
         season=pl.col("season"),
         team=pl.col("away_team"),
+        opponent=pl.col("home_team"),
         venue=pl.lit("away"),
         win=pl.col("result_num") < 0,
         over_game=over_game,
@@ -188,7 +285,17 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         .then(None)
         .otherwise(pl.col("result_num") < pl.col("spread_line")),
     )
-    stacked = pl.concat([home, away])
+    opponent_records = _season_team_records(schedules).select(
+        "season",
+        opponent=pl.col("team"),
+        opponent_wins=pl.col("wins"),
+        opponent_losses=pl.col("losses"),
+    )
+    stacked = pl.concat([home, away]).join(
+        opponent_records,
+        on=["season", "opponent"],
+        how="left",
+    )
 
     if stacked.is_empty():
         return stacked, 0
@@ -228,6 +335,8 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "win_pct": metrics["win"].mean(),
         "over_pct": metrics["over"].mean(),
         "ats_pct": metrics["ats"].mean(),
+        "opponent_wins": pl.col("opponent_wins").sum(),
+        "opponent_losses": pl.col("opponent_losses").sum(),
         "pushes": metrics["ats"].is_null().sum(),
         "avg_points_for": pl.col("points_for").mean(),
         "avg_points_against": pl.col("points_against").mean(),

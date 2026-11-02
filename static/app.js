@@ -323,6 +323,13 @@ function getTableColumns() {
       type: "metric",
     });
   }
+  if (currentView !== "futures") {
+    columns.push({
+      key: "opponents_record",
+      label: "Overall Record of Opponents",
+      type: "record",
+    });
+  }
   return columns;
 }
 
@@ -1200,6 +1207,9 @@ function getDisplayValue(row, column) {
       return "—";
     }
     return `For: ${Number(pointsFor).toFixed(1)}\nAgainst: ${Number(pointsAgainst).toFixed(1)}`;
+  }
+  if (column.key === "opponents_record") {
+    return formatRecord(row.opponent_wins, row.opponent_losses);
   }
   const value = getMetricValue(row, column.key);
   if (column.type === "percentage") {

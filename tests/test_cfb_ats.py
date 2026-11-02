@@ -3,7 +3,7 @@ import unittest
 import polars as pl
 
 from cfb_data import canonicalize_schedules
-from data_logic import compute_team_metrics
+from data_logic import compute_opponent_records, compute_team_metrics
 
 
 class CfbAtsTests(unittest.TestCase):
@@ -70,6 +70,80 @@ class CfbAtsTests(unittest.TestCase):
         self.assertEqual(georgia["ats_wins"], 2)
         self.assertEqual(georgia["ats_losses"], 1)
         self.assertEqual(georgia["ats_pct"], 2 / 3)
+
+    def test_opponent_record_uses_recent_opponents_and_full_season_records(self):
+        schedules = pl.DataFrame(
+            [
+                {
+                    "season": 2026,
+                    "week": 1,
+                    "home_team": "A",
+                    "away_team": "B",
+                    "home_points": 14,
+                    "away_points": 7,
+                    "home_team_spread": -3.5,
+                    "over_under": 42.5,
+                },
+                {
+                    "season": 2026,
+                    "week": 2,
+                    "home_team": "A",
+                    "away_team": "C",
+                    "home_points": 21,
+                    "away_points": 10,
+                    "home_team_spread": -4.5,
+                    "over_under": 45.5,
+                },
+                {
+                    "season": 2026,
+                    "week": 3,
+                    "home_team": "B",
+                    "away_team": "C",
+                    "home_points": 17,
+                    "away_points": 14,
+                    "home_team_spread": -2.5,
+                    "over_under": 40.5,
+                },
+                {
+                    "season": 2026,
+                    "week": 4,
+                    "home_team": "B",
+                    "away_team": "D",
+                    "home_points": 24,
+                    "away_points": 7,
+                },
+            ]
+        )
+
+        normalized = canonicalize_schedules(schedules)
+        full_metrics, _ = compute_team_metrics(normalized)
+        recent_metrics, _ = compute_team_metrics(normalized, last_n=1)
+        team_a_full = full_metrics.filter(pl.col("team") == "A").row(
+            0, named=True
+        )
+        team_a_recent = recent_metrics.filter(pl.col("team") == "A").row(
+            0, named=True
+        )
+        overall_opponent_records = compute_opponent_records(normalized)
+        team_a_overall = overall_opponent_records.filter(
+            pl.col("team") == "A"
+        ).row(0, named=True)
+
+        self.assertEqual(
+            (team_a_full["opponent_wins"], team_a_full["opponent_losses"]),
+            (2, 3),
+        )
+        self.assertEqual(
+            (
+                team_a_overall["opponent_wins"],
+                team_a_overall["opponent_losses"],
+            ),
+            (2, 3),
+        )
+        self.assertEqual(
+            (team_a_recent["opponent_wins"], team_a_recent["opponent_losses"]),
+            (0, 2),
+        )
 
 
 if __name__ == "__main__":

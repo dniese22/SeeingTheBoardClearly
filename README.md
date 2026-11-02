@@ -61,6 +61,9 @@ displaying the two averages on separate lines as `For: points for` and
 `Against: points against`. These averages
 follow the Previous Games slider and the Overall/Home/Away selection, and are
 not included in Risk Scale coloring or the Higher Than filter.
+The final Betting History column, Overall Record of Opponents, sums the
+full-season wins and losses of opponents in the selected games window. Each
+opponent is counted once per matchup, including repeat matchups.
 Betting Futures also shows implied team totals in away/home order, calculated
 from the game total and each team's signed spread: `(game total - team spread) / 2`.
 Its Average vs. Implied TT column shows each team's historical average points

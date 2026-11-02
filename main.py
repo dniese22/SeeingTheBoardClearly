@@ -16,6 +16,7 @@ from nfl_betting_lines import (
     pull_nfl_betting_lines,
     pull_nfl_betting_lines_on_startup,
 )
+from data_logic import compute_opponent_records
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 logger = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ def _team_metrics(_hour: int) -> pl.DataFrame:
             ats=pl.when(margin == 0).then(None).otherwise(sign * margin > 0),  # None = push
         )
 
-    return (
+    metrics = (
         pl.concat([side("home_team", 1), side("away_team", -1)])
         .group_by("season", "team")
         .agg(
@@ -109,6 +110,11 @@ def _team_metrics(_hour: int) -> pl.DataFrame:
         )
         .with_columns(cover_pct=pl.col("ats_pct"))
         .sort("season", "team")
+    )
+    return metrics.join(
+        compute_opponent_records(schedules),
+        on=["season", "team"],
+        how="left",
     )
 
 
