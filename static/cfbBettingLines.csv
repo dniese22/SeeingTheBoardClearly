@@ -1,7 +1,7 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
 401856740,Alabama,LSU,DraftKings,-5.5,+4,+5.5,-4,-5.5,52.5,+150,+185,-180,-225,ok
 401856738,Arkansas,Auburn,DraftKings,-10.5,+12.5,+10.5,-12.5,-10.5,50.5,+340,+330,-440,-425,ok
-401856849,BYU,Utah,DraftKings,-5.5,+3,+5.5,-3,-5.5,47.5,+130,+180,-155,-218,ok
+401856849,BYU,Utah,DraftKings,-5.5,+3,+5.5,-3,-5.5,47.5,+130,+170,-155,-205,ok
 401860911,Boise State,Colorado State,DraftKings,17.5,-19.5,-17.5,+19.5,+17.5,68.5,-1200,-1000,+750,+650,ok
 401856851,Cincinnati,Houston,DraftKings,-11.5,+10.5,+11.5,-10.5,-11.5,62.5,+320,+340,-410,-440,ok
 401858285,Clemson,Syracuse,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,49.5,-115,-120,-105,+100,ok
@@ -24,9 +24,9 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401856743,Texas,Missouri,DraftKings,3.0,-3.5,-3,+3.5,+3,43.5,-170,-148,+142,+124,ok
 401856744,Texas A&M,South Carolina,DraftKings,-7.5,+6.5,+7.5,-6.5,-7.5,51.5,+180,+235,-218,-290,ok
 401856850,UCF,Kansas,DraftKings,-3.0,+2.5,+3,-2.5,-3,48.5,+110,+130,-130,-155,ok
-401858512,UCLA,Minnesota,DraftKings,6.0,-6.5,-6,+6.5,+6,39.5,-238,-238,+195,+195,ok
-401856742,Vanderbilt,Mississippi State,DraftKings,-2.5,+3,+2.5,-3,-2.5,48.5,+114,+124,-135,-148,ok
-401858288,Virginia Tech,SMU,DraftKings,-6.5,+7.5,+6.5,-7.5,-6.5,54.5,+225,+185,-278,-225,ok
+401858512,UCLA,Minnesota,DraftKings,6.5,-6.5,-6.5,+6.5,+6.5,39.5,-238,-238,+195,+195,ok
+401856742,Vanderbilt,Mississippi State,DraftKings,-3.0,+3,+3,-3,-3,48.5,+114,+130,-135,-155,ok
+401858288,Virginia Tech,SMU,DraftKings,-6.0,+7.5,+6,-7.5,-6,55.5,+225,+185,-278,-225,ok
 401856852,Colorado,Arizona State,DraftKings,-3.5,+4,+3.5,-4,-3.5,48.5,+142,+145,-170,-175,ok
 401856741,Georgia,Ole Miss,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,56.5,-205,-170,+170,+142,ok
 401858287,Louisville,Georgia Tech,DraftKings,14.5,-13.5,-14.5,+13.5,+14.5,60.5,-600,-675,+440,+490,ok
