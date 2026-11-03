@@ -17,10 +17,10 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401856854,Oklahoma State,Kansas State,DraftKings,4.0,-6.5,-4,+6.5,+4,61.5,-192,-192,+160,+160,ok
 401858514,Oregon,Ohio State,DraftKings,-7.0,+6,+7,-6,-7,46.5,+195,+225,-238,-278,ok
 401858516,Penn State,Washington,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,44.5,+102,+102,-122,-122,ok
-401858517,Rutgers,Wisconsin,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,46.5,+525,+600,-750,-900,ok
-401856855,TCU,Arizona,DraftKings,-8.5,+9.5,+8.5,-9.5,-8.5,42.5,+295,+275,-375,-345,ok
+401858517,Rutgers,Wisconsin,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,45.5,+525,+600,-750,-900,ok
+401856855,TCU,Arizona,DraftKings,-8.5,+9.5,+8.5,-9.5,-8.5,42.5,+295,+270,-375,-340,ok
 401856743,Texas,Missouri,DraftKings,2.5,-3.5,-2.5,+3.5,+2.5,43.5,-170,-148,+142,+124,ok
-401856744,Texas A&M,South Carolina,DraftKings,-7.5,+6.5,+7.5,-6.5,-7.5,51.5,+180,+235,-218,-290,ok
+401856744,Texas A&M,South Carolina,DraftKings,-7.0,+6.5,+7,-6.5,-7,51.5,+180,+235,-218,-290,ok
 401856850,UCF,Kansas,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,48.5,+110,+120,-130,-142,ok
 401858512,UCLA,Minnesota,DraftKings,5.5,-6.5,-5.5,+6.5,+5.5,39.5,-238,-218,+195,+180,ok
 401856742,Vanderbilt,Mississippi State,DraftKings,-3.0,+3,+3,-3,-3,48.5,+114,+130,-135,-155,ok
