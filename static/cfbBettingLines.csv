@@ -29,7 +29,7 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401856741,Georgia,Ole Miss,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,56.5,-205,-175,+170,+145,ok
 401858513,Iowa,Northwestern,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,45.5,+110,+114,-130,-135,ok
 401858287,Louisville,Georgia Tech,DraftKings,14.5,-13.5,-14.5,+13.5,+14.5,61.5,-600,-675,+440,+490,ok
-401858291,Miami,Notre Dame,DraftKings,-6.0,+7.5,+6,-7.5,-6,57.5,+200,+170,-245,-205,ok
+401858291,Miami,Notre Dame,DraftKings,-5.5,+7.5,+5.5,-7.5,-5.5,57.5,+200,+170,-245,-205,ok
 401858511,Michigan State,Michigan,DraftKings,-13.5,+18.5,+13.5,-18.5,-13.5,39.5,+625,+410,-950,-550,ok
 401856739,Oklahoma,Florida,DraftKings,-6.0,+4,+6,-4,-6,44.5,+142,+195,-170,-238,ok
 401856856,West Virginia,Texas Tech,DraftKings,-16.5,+17.5,+16.5,-17.5,-16.5,64.5,+525,+600,-750,-900,ok
