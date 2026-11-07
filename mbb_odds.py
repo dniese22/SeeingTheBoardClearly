@@ -358,6 +358,17 @@ def _request_json(
         timeout=30,
     )
     if not response.ok:
+        if response.status_code == 401:
+            raise RuntimeError(
+                f"The Odds API rejected {API_KEY_ENV} (HTTP 401). Verify that "
+                "the Actions secret contains the active API key from "
+                "the-odds-api.com, copied without quotes or extra whitespace."
+            )
+        if response.status_code == 403:
+            raise RuntimeError(
+                "The Odds API denied the request (HTTP 403). Check that the "
+                "account plan permits this endpoint and has credits remaining."
+            )
         raise RuntimeError(
             f"The Odds API request failed with HTTP {response.status_code}."
         )

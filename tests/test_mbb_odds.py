@@ -11,6 +11,7 @@ from mbb_odds import (
     _extract_history_lines,
     _match_schedule_game,
     _pair_index,
+    _request_json,
     _team_aliases,
     refresh_odds,
 )
@@ -145,6 +146,23 @@ class MbbOddsTests(unittest.TestCase):
                 now=datetime(2026, 1, 1, tzinfo=timezone.utc),
                 max_historical_snapshots=-1,
             )
+
+    def test_unauthorized_response_gives_safe_key_troubleshooting(self):
+        class UnauthorizedResponse:
+            ok = False
+            status_code = 401
+
+        class FakeSession:
+            def get(self, url, params, timeout):
+                return UnauthorizedResponse()
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"rejected ODDS_API_KEY \(HTTP 401\).*active API key",
+        ) as error:
+            _request_json(FakeSession(), "/test", {}, "do-not-log-this-key")
+
+        self.assertNotIn("do-not-log-this-key", str(error.exception))
 
     def test_refresh_matches_historical_and_upcoming_events(self):
         upcoming_game = {
