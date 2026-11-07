@@ -54,25 +54,29 @@ Team column is sized to the wider word.
 ## Men's college basketball
 
 The site also has a men's NCAA Division I basketball tab. SportsDataverse
-schedule data provides final scores beginning with the 2024-25 season. The
-included teams are members of the ACC, Big Ten, Big 12, SEC, or Atlantic 10,
-plus teams on Dayton's 2026-27 schedule.
+schedule data provides 2026-27 final scores. The included teams are members of
+the ACC, Big Ten, Big 12, SEC, or Atlantic 10, plus teams on Dayton's 2026-27
+schedule.
 
-Basketball history includes Win, Over, and Cover ATS records and percentages,
-plus average points for and against. Historical spreads and totals, along with
-upcoming moneyline, spread, and total odds, come from DraftKings through
-[SportsGameOdds](https://sportsgameodds.com/). The workflow uses the existing
-GitHub Actions repository secret `SPORTSGAMEODDS_API_KEY`, also used for NFL
-team totals; no new API key is needed if that secret is already configured.
+The MBB tab retains only the 2026-27 season. Win and average points For/Against
+are calculated from final scores regardless of odds availability. Over and
+Cover ATS are calculated only for games whose DraftKings total and spread were
+captured before tipoff; games already completed before odds collection began
+remain without those betting lines.
+
 The **Update Men's Basketball Odds** workflow runs daily and can also be
-started manually. It fetches at most 10 historical event pages per run and
-continues the paginated backfill on later runs. SportsGameOdds documents
-historical odds as available on the Pro plan or higher, generally from February
-2024 onward, with less complete NCAA Basketball coverage than major leagues.
-The 2024-25 season may therefore have missing early-game lines. Check the
-provider's NCAAB coverage and plan before relying on these records. Once the
-historical backfill completes, daily upcoming odds updates use the existing
-SportsGameOdds credential.
+started manually. It requests upcoming NCAA Basketball odds from DraftKings
+through [SportsGameOdds](https://sportsgameodds.com/) for the next 24 hours,
+then saves captured lines with the game results so Over and Cover ATS can be
+calculated after games finish. It does not request paid historical odds. The
+workflow uses the existing `SPORTSGAMEODDS_API_KEY` Actions secret and spaces
+requests to respect the free plan's 10-requests-per-minute limit. If the
+secret is unavailable, the workflow still refreshes score-derived stats and
+retains previously captured lines. Coverage depends on lines being available
+when the daily odds update runs; uncaptured games remain blank for Over/Cover
+ATS. If the key is missing or the provider is temporarily unavailable, scores
+and cached metrics still publish. NCAA odds data availability and the free
+plan's monthly object limit may also affect coverage.
 
 The score exporter also runs with the daily data workflow. Basketball JSON is
 published under `static/data/mbb/`; each generated JSON file is checked against

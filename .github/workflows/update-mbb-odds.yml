@@ -29,27 +29,22 @@ jobs:
           fi
 
       - uses: actions/checkout@v5
-        if: steps.odds-key.outputs.configured == 'true'
 
       - uses: actions/setup-python@v6
-        if: steps.odds-key.outputs.configured == 'true'
         with:
           python-version: "3.11"
 
       - name: Install dependencies
-        if: steps.odds-key.outputs.configured == 'true'
         run: |
           pip install polars requests
           pip install --pre sportsdataverse
 
       - name: Refresh basketball odds and metrics
-        if: steps.odds-key.outputs.configured == 'true'
         env:
           SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
         run: python mbb_odds.py
 
       - name: Commit and push updated data
-        if: steps.odds-key.outputs.configured == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

@@ -9,7 +9,7 @@ import polars as pl
 
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT_DIR / "static" / "data" / "mbb"
-MIN_SEASON = 2025
+MIN_SEASON = 2027
 DAYTON_SCHEDULE_SEASON = 2027
 DAYTON_TEAM_ID = 2168
 CONFERENCE_IDS = {2, 3, 7, 8, 23}
@@ -45,7 +45,9 @@ def _team_scope(
             + ", ".join(sorted(missing))
         )
 
-    games = schedules.filter(pl.col("season") >= MIN_SEASON).to_dicts()
+    games = schedules.filter(
+        pl.col("season") == DAYTON_SCHEDULE_SEASON
+    ).to_dicts()
     dayton_games = [
         game
         for game in games
@@ -117,7 +119,7 @@ def _payload(
     odds_by_game = odds_by_game or {}
     for game in schedules.to_dicts():
         season = _integer(game.get("season"))
-        if season is None or season < MIN_SEASON:
+        if season != DAYTON_SCHEDULE_SEASON:
             continue
         scoped_ids = team_ids_by_season.get(season, set())
         home_id = _integer(game.get("home_id"))
@@ -309,7 +311,19 @@ def _export_full_and_windows(
                 odds_by_game,
             ),
         )
+    expected_files = {"full.json"} | {
+        f"{last_n}.json" for last_n in range(1, full["maxGames"])
+    }
+    _prune_json_exports(folder, expected_files)
     return full["maxGames"]
+
+
+def _prune_json_exports(folder: Path, expected_files: set[str]) -> None:
+    if not folder.exists():
+        return
+    for path in folder.glob("*.json"):
+        if path.name not in expected_files:
+            path.unlink()
 
 
 def _load_schedules() -> pl.DataFrame:
@@ -321,9 +335,7 @@ def _load_schedules() -> pl.DataFrame:
             "'pip install --pre sportsdataverse'."
         ) from error
 
-    schedules = load_mbb_schedule(
-        seasons=list(range(MIN_SEASON, DAYTON_SCHEDULE_SEASON + 1))
-    )
+    schedules = load_mbb_schedule(seasons=[DAYTON_SCHEDULE_SEASON])
     if schedules.is_empty():
         raise RuntimeError("SportsDataverse returned no MBB schedule data.")
     return schedules
@@ -355,6 +367,15 @@ def export_mbb_data(
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_json(OUTPUT_DIR / "seasons.json", seasons)
+    for path in OUTPUT_DIR.iterdir():
+        if (
+            path.is_dir()
+            and path.name.isdigit()
+            and len(path.name) == 4
+            and int(path.name) not in seasons
+        ):
+            for stale_export in path.glob("*.json"):
+                stale_export.unlink()
 
     for season in seasons:
         max_games = _export_full_and_windows(
