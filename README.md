@@ -80,7 +80,9 @@ asterisk. Otherwise, the table shows Implied Team Totals, calculated from the
 game total and team spreads. Average differences use the selected Previous
 Games window. Missing lines or statistics are shown as dashes.
 MBB History wraps team names one word per line and sizes the Team column to
-the widest word. The Risk Scale and Higher Than filter apply to Win, Over, and
+the widest word. In MBB Futures, the matchup lists the away team above the
+home team; on phone-sized screens, names wrap one word per line and the
+Matchup column fits the widest word. The Risk Scale and Higher Than filter apply to Win, Over, and
 Cover ATS percentages in History and follows the same Futures filtering and
 coloring rules as NFL and CFB.
 

@@ -1259,6 +1259,10 @@ function createCell(text, className = "") {
   return cell;
 }
 
+function wrapTeamWords(teamName) {
+  return String(teamName).trim().split(/\s+/).join("\n");
+}
+
 function getDisplayValue(row, column) {
   if (column.type === "season") {
     return row.season === null || row.season === undefined
@@ -1266,6 +1270,13 @@ function getDisplayValue(row, column) {
       : formatSeasonLabel(row.season);
   }
   if (column.type === "matchup") {
+    if (currentLeague === "MBB") {
+      const away = String(row.away_team ?? "—");
+      const home = String(row.home_team ?? "—");
+      return narrowTableViewport.matches
+        ? `${wrapTeamWords(away)}\n@\n${wrapTeamWords(home)}`
+        : `${away}\n@\n${home}`;
+    }
     const matchup = String(row.matchup ?? "—");
     return narrowTableViewport.matches
       ? matchup.replace(" @ ", "\n@\n")
@@ -1358,7 +1369,7 @@ function getDisplayValue(row, column) {
   if (column.type === "team") {
     const teamName = getTeamName(row);
     if (currentLeague === "MBB" && currentView !== "futures") {
-      return teamName.trim().split(/\s+/).join("\n");
+      return wrapTeamWords(teamName);
     }
     if (currentLeague === "CFB" && currentView !== "futures") {
       const words = teamName.trim().split(/\s+/);
@@ -1597,7 +1608,7 @@ function renderTable() {
       return Math.max(headingWidth, Math.ceil(widestTeamWord + 24));
     }
     if (index === 0 && (column.type === "team" || column.type === "matchup")) {
-      if (column.type === "matchup" && narrowTableViewport.matches) {
+      if (column.type === "matchup" && (narrowTableViewport.matches || currentLeague === "MBB")) {
         const widestLine = Math.max(
           headingWidth - 24,
           measuringContext.measureText("@").width,
