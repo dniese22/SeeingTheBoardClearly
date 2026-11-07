@@ -375,7 +375,20 @@ h1 {
   white-space: pre-line;
 }
 
-#metricsTable.cfb-history [data-column-key="team_name"] .cell-content {
+#metricsTable.cfb-history [data-column-key="team_name"] .cell-content,
+#metricsTable.mbb-history [data-column-key="team_name"] .cell-content {
+  white-space: pre-line;
+}
+
+#metricsTable.mbb-history [data-column-key="team_name"] .cell-content,
+#metricsTable.mbb-futures td .cell-content {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+#metricsTable.mbb-futures td .cell-content {
   white-space: pre-line;
 }
 

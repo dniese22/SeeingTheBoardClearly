@@ -30,6 +30,7 @@ jobs:
           fi
 
       - uses: actions/checkout@v5
+        id: checkout
 
       - uses: actions/setup-python@v6
         with:
@@ -41,14 +42,20 @@ jobs:
           pip install --pre sportsdataverse
 
       - name: Refresh basketball odds and metrics
+        id: refresh
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python mbb_the_odds_api.py
 
       - name: Commit and push updated data
+        if: always() && steps.checkout.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add static/data/mbb
+          if [ "${{ steps.refresh.outcome }}" = "success" ]; then
+            git add static/data/mbb
+          elif [ -f static/data/mbb/team-total-state.json ]; then
+            git add static/data/mbb/team-total-state.json
+          fi
           git diff --cached --quiet || git commit -m "Update men's basketball odds [automated]"
           git push

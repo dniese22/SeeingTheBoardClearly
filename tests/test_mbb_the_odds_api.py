@@ -9,7 +9,7 @@ import polars as pl
 import requests
 
 from mbb_data import _payload, _team_scope
-from mbb_the_odds_api import _request_odds, main, refresh_odds
+from mbb_the_odds_api import _extract_team_totals, _request_odds, _update_team_totals, main, refresh_odds
 from test_mbb_odds import schedule_game
 
 
@@ -18,7 +18,7 @@ NOW = datetime(2026, 11, 7, 12, tzinfo=timezone.utc)
 
 def event():
     return {
-        "id": "odds-event",
+        "id": "oddsevent",
         "commence_time": "2026-11-07T19:00:00Z",
         "home_team": "Dayton Flyers",
         "away_team": "Duke Blue Devils",
@@ -60,6 +60,9 @@ class Session:
 
     def get(self, url, params, timeout):
         self.calls.append((url, params, timeout))
+        if params["markets"] == "team_totals":
+            source = next(item for item in self.events if item["id"] in url)
+            return Response({**source, "bookmakers": []})
         return Response(self.events)
 
 
@@ -77,8 +80,10 @@ class TheOddsApiTests(unittest.TestCase):
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.cache_path = Path(self.directory.name) / "odds.json"
+        self.state_path = Path(self.directory.name) / "team-total-state.json"
         patches = [
             patch("mbb_the_odds_api.ODDS_PATH", self.cache_path),
+            patch("mbb_the_odds_api.TEAM_TOTAL_STATE_PATH", self.state_path),
             patch("mbb_the_odds_api._load_team_metadata", return_value=self.team_metadata),
         ]
         for item in patches:
@@ -95,13 +100,16 @@ class TheOddsApiTests(unittest.TestCase):
         params = session.calls[0][1]
         self.assertEqual(params["markets"], "h2h,spreads,totals")
         self.assertEqual(params["bookmakers"], "draftkings")
-        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(len(session.calls), 2)
+        self.assertEqual(session.calls[1][1]["markets"], "team_totals")
         self.assertEqual(futures["source"], "The Odds API")
         lines = futures["games"][0]
         self.assertEqual((lines["home_moneyline"], lines["away_moneyline"]), ("+155", "-180"))
         self.assertEqual((lines["home_spread"], lines["away_spread"], lines["total_line"]), (4.5, -4.5, 150.5))
         self.assertEqual((lines["over_odds"], lines["under_odds"]), ("-115", "-105"))
         self.assertEqual((lines["home_team_id"], lines["away_team_id"]), (2168, 150))
+        self.assertIsNone(lines["home_team_total"])
+        self.assertIsNone(lines["away_team_total"])
         record = history["history"]["26"]
         self.assertEqual(record["home_spread_source"], "The Odds API")
         self.assertEqual(record["home_spread_captured_at"], NOW.isoformat())
@@ -175,6 +183,90 @@ class TheOddsApiTests(unittest.TestCase):
         with patch.object(Session, "get", return_value=response):
             with self.assertRaisesRegex(RuntimeError, "HTTP 401"):
                 _request_odds(Session([]), "secret")
+
+    def test_team_total_outcomes_and_missing_or_invalid_markets(self):
+        source = event()
+        source["bookmakers"][0]["markets"] = [{
+            "key": "team_totals",
+            "outcomes": [
+                {"name": "Over", "description": "Dayton Flyers", "point": 72.5},
+                {"name": "Under", "description": "Dayton Flyers", "point": 72.5},
+                {"name": "Over", "description": "Duke Blue Devils", "point": 78.5},
+            ],
+        }]
+        self.assertEqual(_extract_team_totals(source, "Dayton Flyers", "Duke Blue Devils"),
+                         {"home_team_total": 72.5, "away_team_total": 78.5})
+        source["bookmakers"][0]["markets"][0]["outcomes"][1]["point"] = 73.5
+        with self.assertRaisesRegex(ValueError, "team totals do not match"):
+            _extract_team_totals(source, "Dayton Flyers", "Duke Blue Devils")
+        source["bookmakers"] = []
+        self.assertEqual(_extract_team_totals(source, "Dayton Flyers", "Duke Blue Devils"),
+                         {"home_team_total": None, "away_team_total": None})
+
+    def test_refresh_publishes_actual_totals_and_reuses_same_day_capture(self):
+        source = event()
+
+        class AvailableSession(Session):
+            def get(self, url, params, timeout):
+                if params["markets"] != "team_totals":
+                    return super().get(url, params, timeout)
+                self.calls.append((url, params, timeout))
+                return Response({**source, "bookmakers": [{"key": "draftkings", "markets": [{
+                    "key": "team_totals", "outcomes": [
+                        {"name": "Over", "description": "Dayton Flyers", "point": 72.5},
+                        {"name": "Under", "description": "Duke Blue Devils", "point": 78.5},
+                    ]}]}]})
+
+        session = AvailableSession([source])
+        _, futures = refresh_odds("test-key", self.schedules, NOW, session)
+        lines = futures["games"][0]
+        self.assertEqual((lines["home_team_total"], lines["away_team_total"]), (72.5, 78.5))
+        _, futures = refresh_odds("test-key", self.schedules, NOW, session)
+        lines = futures["games"][0]
+        self.assertEqual((lines["home_team_total"], lines["away_team_total"]), (72.5, 78.5))
+        self.assertEqual(len(session.calls), 3)
+
+    def test_daily_budget_persists_and_resets_with_saved_totals(self):
+        candidates = []
+        for i in range(7):
+            source = {**event(), "id": f"game{i}"}
+            candidates.append((source, {}))
+
+        class TotalsSession:
+            def __init__(self):
+                self.calls = []
+
+            def get(self, url, params, timeout):
+                self.calls.append(url)
+                event_id = url.split("/")[-2]
+                return Response({"id": event_id, "home_team": "Dayton Flyers", "away_team": "Duke Blue Devils",
+                                 "bookmakers": [{"key": "draftkings", "markets": [{
+                                     "key": "team_totals", "outcomes": [
+                                         {"name": "Over", "description": "Dayton Flyers", "point": 72.5},
+                                         {"name": "Under", "description": "Duke Blue Devils", "point": 78.5},
+                                     ]}]}]})
+
+        session = TotalsSession()
+        _update_team_totals("secret", session, NOW, candidates)
+        self.assertEqual(len(session.calls), 5)
+        self.assertEqual(candidates[0][1]["home_team_total"], 72.5)
+        self.assertEqual(candidates[0][1]["away_team_total"], 78.5)
+        self.assertIsNone(candidates[5][1]["home_team_total"])
+        _update_team_totals("secret", session, NOW, candidates)
+        self.assertEqual(len(session.calls), 5)
+        later = NOW.replace(day=8)
+        _update_team_totals("secret", session, later, candidates[2:])
+        self.assertEqual(len(session.calls), 10)
+
+    def test_failed_team_total_request_is_counted_and_secret_is_not_logged(self):
+        class BadSession:
+            def get(self, *args, **kwargs):
+                raise requests.ConnectionError("https://example.test?apiKey=secret")
+
+        with self.assertRaises(RuntimeError) as error:
+            _update_team_totals("secret", BadSession(), NOW, [(event(), {})])
+        self.assertNotIn("secret", str(error.exception))
+        self.assertEqual(json.loads(self.state_path.read_text(encoding="utf-8"))["attempted"], ["oddsevent"])
 
     def test_unknown_cache_provider_is_not_overwritten(self):
         self.cache_path.write_text('{"source":"unknown","history":{"25":{}}}', encoding="utf-8")

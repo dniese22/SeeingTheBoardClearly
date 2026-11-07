@@ -70,10 +70,17 @@ selected before the split. Records show pushes as a third number when present,
 and percentages exclude pushes. Bracketed Over and ATS differences are the
 average result relative to the saved total or team spread.
 
-MBB Futures shows each team's Win, Over, and Cover ATS history beside the
-upcoming DraftKings odds. These histories use the selected Previous Games
-window and display as records or percentages. Unavailable lines or team
-statistics are shown as dashes rather than counted as losses.
+MBB Futures follows the CFB Futures calculations and columns, using upcoming
+DraftKings moneylines, spreads, and totals. Win selects the team with the higher
+historical win percentage; Cover ATS selects the higher scoring differential.
+Over shows both teams' records or their average over percentage. Team Totals
+uses actual DraftKings team-total lines; Average vs. Team Total compares them
+with scoring averages from the selected Previous Games window. Missing team
+totals or statistics are shown as dashes, not estimated from game lines.
+MBB History wraps team names one word per line and sizes the Team column to
+the widest word. The Risk Scale and Higher Than filter apply to Win, Over, and
+Cover ATS percentages in History and follows the same Futures filtering and
+coloring rules as NFL and CFB.
 
 The **Update Men's Basketball Odds** workflow runs at 10:30 and 22:30 UTC and
 can also be started manually. It requests upcoming DraftKings moneylines,
@@ -98,6 +105,17 @@ failures, or exhausted credits fail the odds workflow without replacing saved
 lines. The separate daily score export continues to use the saved cache and
 ESPN backfill.
 Unmatched provider events and remaining credits are reported in workflow logs.
+
+The workflow also requests DraftKings team totals for up to five upcoming
+games per UTC day, nearest tipoff first, using The Odds API's per-event
+market endpoint. This costs up to one credit per game, or 155 credits in a
+31-day month, in addition to the featured-market requests. The daily limit
+is shared by scheduled and manual runs, with attempts recorded in
+`static/data/mbb/team-total-state.json` and committed even if a refresh fails.
+Existing captures are retained for upcoming games when the daily budget is
+exhausted; they may be stale and are not guaranteed closing lines. Coverage
+depends on DraftKings and The Odds API, and has not been verified for this
+account. The free plan does not supply historical team-total backfill.
 
 The score exporter also runs with the daily data workflow. Basketball JSON is
 published under `static/data/mbb/`. Each season and Previous Games window has

@@ -30,6 +30,9 @@ from mbb_odds import (
 
 API_KEY_ENV = "ODDS_API_KEY"
 API_URL = "https://api.the-odds-api.com/v4/sports/basketball_ncaab/odds"
+EVENTS_URL = "https://api.the-odds-api.com/v4/sports/basketball_ncaab/events"
+TEAM_TOTAL_STATE_PATH = ODDS_PATH.parent / "team-total-state.json"
+TEAM_TOTAL_DAILY_LIMIT = 5
 SOURCE = "The Odds API"
 BOOKMAKER = "draftkings"
 CAPTURED_FIELDS = (
@@ -145,6 +148,96 @@ def _extract_lines(event: dict, game: dict) -> dict | None:
     }
 
 
+def _extract_team_totals(event: dict, home: str, away: str) -> dict:
+    if event.get("home_team") != home or event.get("away_team") != away:
+        raise ValueError("The Odds API team-total event has mismatched teams.")
+    books = event.get("bookmakers")
+    if not isinstance(books, list):
+        raise ValueError("The Odds API team-total event has invalid bookmakers.")
+    selected = [book for book in books if isinstance(book, dict) and book.get("key") == BOOKMAKER]
+    if len(selected) > 1:
+        raise ValueError("The Odds API returned duplicate DraftKings bookmakers.")
+    result = {"home_team_total": None, "away_team_total": None}
+    if not selected:
+        return result
+    markets = selected[0].get("markets")
+    if not isinstance(markets, list):
+        raise ValueError("The Odds API event has invalid DraftKings markets.")
+    totals = [market for market in markets if isinstance(market, dict) and market.get("key") == "team_totals"]
+    if len(totals) > 1:
+        raise ValueError("The Odds API returned duplicate team-total markets.")
+    if not totals:
+        return result
+    outcomes = totals[0].get("outcomes")
+    if not isinstance(outcomes, list):
+        raise ValueError("The Odds API returned invalid team-total outcomes.")
+    values = {}
+    for outcome in outcomes:
+        if not isinstance(outcome, dict) or outcome.get("description") not in (home, away) or outcome.get("name") not in ("Over", "Under"):
+            raise ValueError("The Odds API returned an invalid team-total outcome.")
+        key = (outcome["description"], outcome["name"])
+        if key in values:
+            raise ValueError("The Odds API returned duplicate team-total outcomes.")
+        values[key] = _number(outcome.get("point"), "team total")
+    for team, field in ((home, "home_team_total"), (away, "away_team_total")):
+        over = values.get((team, "Over"))
+        under = values.get((team, "Under"))
+        if over is not None and under is not None and over != under:
+            raise ValueError("DraftKings over and under team totals do not match.")
+        result[field] = over if over is not None else under
+    return result
+
+
+def _update_team_totals(api_key: str, session: requests.Session, now: datetime, candidates: list[tuple[dict, dict]]) -> None:
+    if TEAM_TOTAL_STATE_PATH.exists():
+        state = json.loads(TEAM_TOTAL_STATE_PATH.read_text(encoding="utf-8"))
+        if (not isinstance(state, dict) or not isinstance(state.get("date"), str)
+                or not isinstance(state.get("attempted"), list)
+                or any(not isinstance(item, str) for item in state["attempted"])
+                or not isinstance(state.get("games"), dict)):
+            raise ValueError("Invalid MBB team-total request state.")
+    else:
+        state = {"date": now.date().isoformat(), "attempted": [], "games": {}}
+    if state["date"] != now.date().isoformat():
+        state["date"] = now.date().isoformat()
+        state["attempted"] = []
+
+    active_ids = {event["id"] for event, _ in candidates}
+    state["games"] = {key: value for key, value in state["games"].items() if key in active_ids}
+    for event, lines in candidates:
+        event_id = event["id"]
+        if event_id not in state["attempted"] and len(state["attempted"]) < TEAM_TOTAL_DAILY_LIMIT:
+            state["attempted"].append(event_id)
+            _write_json(TEAM_TOTAL_STATE_PATH, state)
+            try:
+                response = session.get(
+                    f"{EVENTS_URL}/{event_id}/odds",
+                    params={"apiKey": api_key, "bookmakers": BOOKMAKER, "markets": "team_totals", "oddsFormat": "american"},
+                    timeout=30,
+                )
+            except requests.RequestException:
+                raise RuntimeError("The Odds API team-total request failed due to a network error.") from None
+            if response.status_code != 200:
+                raise RuntimeError(f"The Odds API team-total request failed with HTTP {response.status_code}.")
+            try:
+                payload = response.json()
+            except ValueError:
+                raise ValueError("The Odds API team-total request returned invalid JSON.") from None
+            if not isinstance(payload, dict) or payload.get("id") != event_id:
+                raise ValueError("The Odds API returned an invalid team-total event.")
+            state["games"][event_id] = _extract_team_totals(payload, event["home_team"], event["away_team"])
+            _write_json(TEAM_TOTAL_STATE_PATH, state)
+            logger.info("Team-total request credits: remaining=%s, last request=%s.",
+                        response.headers.get("x-requests-remaining", "unknown"),
+                        response.headers.get("x-requests-last", "unknown"))
+        saved = state["games"].get(event_id, {})
+        if not isinstance(saved, dict):
+            raise ValueError("Invalid cached MBB team totals.")
+        lines["home_team_total"] = _number(saved.get("home_team_total"), "home team total")
+        lines["away_team_total"] = _number(saved.get("away_team_total"), "away team total")
+    logger.info("MBB team-total requests today: %s/%s.", len(state["attempted"]), TEAM_TOTAL_DAILY_LIMIT)
+
+
 def refresh_odds(api_key: str, schedules, now: datetime | None, session: requests.Session) -> tuple[dict, dict]:
     if not api_key or not api_key.strip():
         raise ValueError(f"{API_KEY_ENV} must not be empty.")
@@ -168,6 +261,7 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
                         record.setdefault(f"{key}_captured_at", record["captured_at"])
         history[game_id] = record
     futures = {}
+    candidates = []
     unmatched = 0
     events = _request_odds(session, api_key)
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -197,7 +291,10 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
         game_id = str(game["game_id"])
         if game_id in futures:
             raise ValueError(f"The Odds API returned duplicate scheduled game {game_id}.")
+        if not isinstance(event.get("id"), str) or not event["id"].isalnum():
+            raise ValueError("The Odds API event has an invalid ID.")
         futures[game_id] = lines
+        candidates.append((event, lines))
         previous = history.get(game_id, {})
         record = {**previous, "season": int(game["season"]), "status": "captured"}
         values = {key: lines[key] for key in CAPTURED_FIELDS}
@@ -212,6 +309,8 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
         history[game_id] = record
     if unmatched:
         logger.warning("Could not match %s upcoming odds events to the schedule.", unmatched)
+    candidates.sort(key=lambda item: (_parse_datetime(item[0]["commence_time"]), item[1]["away_team"]))
+    _update_team_totals(api_key, session, now, candidates)
     return (
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(), "history": history},
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(),
