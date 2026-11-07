@@ -1,4 +1,4 @@
-"""Refresh DraftKings NCAA men's basketball odds from The Odds API."""
+"""Refresh DraftKings NCAA men's basketball odds from SportsGameOdds."""
 
 import json
 import logging
@@ -10,12 +10,11 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 
-import requests
 import polars as pl
+import requests
 
 from mbb_data import (
     DAYTON_SCHEDULE_SEASON,
-    MAX_JSON_BYTES,
     MIN_SEASON,
     OUTPUT_DIR,
     _load_schedules,
@@ -24,15 +23,24 @@ from mbb_data import (
     export_mbb_data,
 )
 
-API_KEY_ENV = "ODDS_API_KEY"
-API_BASE = "https://api.the-odds-api.com/v4"
-SPORT_KEY = "basketball_ncaab"
-BOOKMAKER = "draftkings"
-HISTORICAL_MARKETS = ("spreads", "totals")
-UPCOMING_MARKETS = ("h2h", "spreads", "totals")
-SNAPSHOT_SECONDS = 5 * 60
+API_KEY_ENV = "SPORTSGAMEODDS_API_KEY"
+API_URL = "https://api.sportsgameodds.com/v2/events"
+LEAGUE_ID = "NCAAB"
+BOOKMAKER_ID = "draftkings"
+HISTORICAL_ODDS = (
+    "points-home-game-sp-home",
+    "points-all-game-ou-over",
+)
+UPCOMING_ODDS = (
+    "points-home-game-ml-home",
+    "points-away-game-ml-away",
+    "points-home-game-sp-home",
+    "points-away-game-sp-away",
+    "points-all-game-ou-over",
+    "points-all-game-ou-under",
+)
 MAX_START_TIME_DIFFERENCE = timedelta(hours=6)
-MAX_HISTORICAL_SNAPSHOTS_PER_RUN = 10
+MAX_HISTORICAL_PAGES_PER_RUN = 10
 ODDS_PATH = OUTPUT_DIR / "odds.json"
 FUTURES_PATH = OUTPUT_DIR / "futures.json"
 logger = logging.getLogger(__name__)
@@ -47,7 +55,7 @@ def _parse_datetime(value: object) -> datetime:
         except ValueError as error:
             raise ValueError(f"Invalid game timestamp: {value!r}") from error
     else:
-        raise ValueError("Schedule game is missing its start timestamp.")
+        raise ValueError("Game is missing its start timestamp.")
     if parsed.tzinfo is None:
         raise ValueError(f"Game timestamp has no timezone: {value!r}")
     return parsed.astimezone(timezone.utc)
@@ -57,16 +65,14 @@ def _game_start(game: dict) -> datetime:
     for key in ("start_date", "date", "game_date_time"):
         if game.get(key) is not None:
             return _parse_datetime(game[key])
-    raise ValueError(
-        f"Schedule game {game.get('game_id')} has no start timestamp."
-    )
+    raise ValueError(f"Schedule game {game.get('game_id')} has no start timestamp.")
 
 
-def _snapshot_time(game: dict) -> datetime:
-    target = _game_start(game) - timedelta(minutes=1)
-    timestamp = int(target.timestamp())
-    rounded = timestamp - timestamp % SNAPSHOT_SECONDS
-    return datetime.fromtimestamp(rounded, tz=timezone.utc)
+def _event_start(event: dict) -> datetime:
+    status = event.get("status")
+    if not isinstance(status, dict):
+        raise ValueError(f"SportsGameOdds event {event.get('eventID')} has no status.")
+    return _parse_datetime(status.get("startsAt"))
 
 
 def _normalize_team_name(value: object) -> str:
@@ -79,7 +85,8 @@ def _normalize_team_name(value: object) -> str:
 def _team_aliases(schedules) -> dict[str, set[int]]:
     aliases: dict[str, set[int]] = defaultdict(set)
     for side in ("home", "away"):
-        for row in schedules.select(f"{side}_id", f"{side}_display_name").unique().to_dicts():
+        fields = [f"{side}_id", f"{side}_display_name"]
+        for row in schedules.select(*fields).unique().to_dicts():
             team_id = row.get(f"{side}_id")
             name = row.get(f"{side}_display_name")
             if team_id is None or not name:
@@ -101,7 +108,6 @@ def _resolve_team_id(name: object, aliases: dict[str, set[int]]) -> int | None:
     ids = aliases.get(normalized, set())
     if len(ids) == 1:
         return next(iter(ids))
-
     similar = [
         (SequenceMatcher(None, normalized, alias).ratio(), team_ids)
         for alias, team_ids in aliases.items()
@@ -132,12 +138,11 @@ def _scope_games(
         pl.col("season").is_between(MIN_SEASON, DAYTON_SCHEDULE_SEASON)
     ).to_dicts():
         season = int(game["season"])
-        if not (
+        if (
             game.get("home_id") in team_ids_by_season.get(season, set())
             or game.get("away_id") in team_ids_by_season.get(season, set())
         ):
-            continue
-        games.append(game)
+            games.append(game)
     return games
 
 
@@ -148,19 +153,33 @@ def _pair_index(games: list[dict]) -> dict[tuple[int, int], list[dict]]:
     return index
 
 
+def _event_team_name(event: dict, side: str) -> object:
+    teams = event.get("teams")
+    if not isinstance(teams, dict) or not isinstance(teams.get(side), dict):
+        raise ValueError(
+            f"SportsGameOdds event {event.get('eventID')} has invalid teams."
+        )
+    names = teams[side].get("names")
+    if not isinstance(names, dict):
+        raise ValueError(
+            f"SportsGameOdds event {event.get('eventID')} has invalid team names."
+        )
+    return names.get("long") or names.get("medium") or names.get("short")
+
+
 def _match_schedule_game(
     event: dict,
     aliases: dict[str, set[int]],
     pair_index: dict[tuple[int, int], list[dict]],
 ) -> dict | None:
-    home_id = _resolve_team_id(event.get("home_team"), aliases)
-    away_id = _resolve_team_id(event.get("away_team"), aliases)
+    home_id = _resolve_team_id(_event_team_name(event, "home"), aliases)
+    away_id = _resolve_team_id(_event_team_name(event, "away"), aliases)
     if home_id is None or away_id is None:
         return None
     candidates = pair_index.get((home_id, away_id), [])
     if not candidates:
         return None
-    event_start = _parse_datetime(event.get("commence_time"))
+    event_start = _event_start(event)
     candidates = [
         game
         for game in candidates
@@ -168,8 +187,9 @@ def _match_schedule_game(
     ]
     if len(candidates) > 1:
         raise ValueError(
-            "The Odds API event ambiguously matches multiple scheduled games: "
-            f"{event.get('away_team')} @ {event.get('home_team')}."
+            "SportsGameOdds event ambiguously matches multiple scheduled games: "
+            f"{_event_team_name(event, 'away')} @ "
+            f"{_event_team_name(event, 'home')}."
         )
     return candidates[0] if candidates else None
 
@@ -178,108 +198,56 @@ def _number(value: object, field: str) -> float | None:
     if value is None:
         return None
     if isinstance(value, bool):
-        raise ValueError(f"The Odds API returned a boolean for {field}.")
+        raise ValueError(f"SportsGameOdds returned a boolean for {field}.")
     try:
         parsed = float(value)
     except (TypeError, ValueError) as error:
-        raise ValueError(f"The Odds API returned an invalid {field}: {value!r}") from error
+        raise ValueError(
+            f"SportsGameOdds returned an invalid {field}: {value!r}"
+        ) from error
     if not (float("-inf") < parsed < float("inf")):
-        raise ValueError(f"The Odds API returned a non-finite {field}.")
+        raise ValueError(f"SportsGameOdds returned a non-finite {field}.")
     return parsed
 
 
-def _bookmaker_markets(event: dict) -> dict[str, dict]:
-    bookmakers = event.get("bookmakers", [])
-    if not isinstance(bookmakers, list):
-        raise ValueError("The Odds API returned an invalid bookmakers list.")
-    bookmaker = next(
-        (
-            entry
-            for entry in bookmakers
-            if isinstance(entry, dict) and entry.get("key") == BOOKMAKER
-        ),
-        None,
-    )
-    if bookmaker is None:
+def _market_offer(event: dict, odd_id: str) -> dict:
+    odds = event.get("odds") or {}
+    if not isinstance(odds, dict):
+        raise ValueError(f"SportsGameOdds event {event.get('eventID')} has invalid odds.")
+    market = odds.get(odd_id)
+    if market is None:
         return {}
-    markets = bookmaker.get("markets", [])
-    if not isinstance(markets, list):
-        raise ValueError("The Odds API returned an invalid markets list.")
+    if not isinstance(market, dict):
+        raise ValueError(f"SportsGameOdds event {event.get('eventID')} has an invalid market.")
+    bookmakers = market.get("byBookmaker") or {}
+    if not isinstance(bookmakers, dict):
+        raise ValueError(
+            f"SportsGameOdds event {event.get('eventID')} has invalid bookmaker odds."
+        )
+    offer = bookmakers.get(BOOKMAKER_ID) or {}
+    if not isinstance(offer, dict):
+        raise ValueError(
+            f"SportsGameOdds event {event.get('eventID')} has invalid DraftKings odds."
+        )
+    return offer
+
+
+def _extract_history_lines(event: dict) -> dict[str, float | None]:
+    spread_offer = _market_offer(event, "points-home-game-sp-home")
+    total_offer = _market_offer(event, "points-all-game-ou-over")
     return {
-        market["key"]: market
-        for market in markets
-        if isinstance(market, dict) and isinstance(market.get("key"), str)
+        "home_spread": _number(spread_offer.get("closeSpread"), "closing home spread"),
+        "total_line": _number(total_offer.get("closeOverUnder"), "closing game total"),
     }
 
 
-def _market_outcomes(market: dict | None) -> list[dict]:
-    if market is None:
-        return []
-    outcomes = market.get("outcomes", [])
-    if not isinstance(outcomes, list):
-        raise ValueError("The Odds API returned an invalid market outcomes list.")
-    if any(not isinstance(outcome, dict) for outcome in outcomes):
-        raise ValueError("The Odds API returned an invalid market outcome.")
-    return outcomes
-
-
-def _outcome_for_team(
-    outcomes: list[dict],
-    team_name: object,
-    aliases: dict[str, set[int]],
-) -> dict | None:
-    team_id = _resolve_team_id(team_name, aliases)
-    for outcome in outcomes:
-        outcome_id = _resolve_team_id(outcome.get("name"), aliases)
-        if team_id is not None and outcome_id == team_id:
-            return outcome
-    return None
-
-
-def _extract_history_lines(
-    event: dict, aliases: dict[str, set[int]]
-) -> dict[str, float | None]:
-    markets = _bookmaker_markets(event)
-    home_name = event.get("home_team")
-    spreads = _market_outcomes(markets.get("spreads"))
-    home_spread = _number(
-        (_outcome_for_team(spreads, home_name, aliases) or {}).get("point"),
-        "home spread",
-    )
-    total_outcomes = _market_outcomes(markets.get("totals"))
-    over = next(
-        (
-            outcome
-            for outcome in total_outcomes
-            if str(outcome.get("name", "")).casefold() == "over"
-        ),
-        None,
-    )
-    under = next(
-        (
-            outcome
-            for outcome in total_outcomes
-            if str(outcome.get("name", "")).casefold() == "under"
-        ),
-        None,
-    )
-    total_line = _number(
-        (over or under or {}).get("point"),
-        "game total",
-    )
-    if over is not None and under is not None:
-        over_line = _number(over.get("point"), "Over total")
-        under_line = _number(under.get("point"), "Under total")
-        if over_line != under_line:
-            raise ValueError(
-                f"The Odds API returned inconsistent totals for event "
-                f"{event.get('id')}."
-            )
-    return {"home_spread": home_spread, "total_line": total_line}
-
-
-def _american_odds(value: object) -> str | None:
-    number = _number(value, "American odds")
+def _american_odds(value: object, field: str) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    number = _number(text, field)
     if number is None:
         return None
     if number.is_integer():
@@ -287,108 +255,117 @@ def _american_odds(value: object) -> str | None:
     return f"+{number:g}" if number > 0 else f"{number:g}"
 
 
-def _extract_future_lines(
-    event: dict,
-    game: dict,
-    aliases: dict[str, set[int]],
-) -> dict:
-    markets = _bookmaker_markets(event)
-    moneylines = _market_outcomes(markets.get("h2h"))
-    spreads = _market_outcomes(markets.get("spreads"))
-    totals = _market_outcomes(markets.get("totals"))
-    home_name = event.get("home_team")
-    away_name = event.get("away_team")
-    home_moneyline = _outcome_for_team(moneylines, home_name, aliases)
-    away_moneyline = _outcome_for_team(moneylines, away_name, aliases)
-    home_spread = _outcome_for_team(spreads, home_name, aliases)
-    away_spread = _outcome_for_team(spreads, away_name, aliases)
-    over = next(
-        (outcome for outcome in totals if str(outcome.get("name", "")).casefold() == "over"),
-        None,
-    )
-    under = next(
-        (outcome for outcome in totals if str(outcome.get("name", "")).casefold() == "under"),
-        None,
-    )
-    total_line = _number((over or under or {}).get("point"), "game total")
-    if over is not None and under is not None:
-        over_line = _number(over.get("point"), "Over total")
-        under_line = _number(under.get("point"), "Under total")
-        if over_line != under_line:
-            raise ValueError(
-                f"The Odds API returned inconsistent totals for event "
-                f"{event.get('id')}."
-            )
+def _extract_future_lines(event: dict, game: dict) -> dict:
+    home_moneyline = _market_offer(event, "points-home-game-ml-home")
+    away_moneyline = _market_offer(event, "points-away-game-ml-away")
+    home_spread = _market_offer(event, "points-home-game-sp-home")
+    away_spread = _market_offer(event, "points-away-game-sp-away")
+    over = _market_offer(event, "points-all-game-ou-over")
+    under = _market_offer(event, "points-all-game-ou-under")
+    start = _event_start(event)
     return {
         "game_id": int(game["game_id"]),
         "season": int(game["season"]),
-        "commence_time": str(event.get("commence_time")),
+        "commence_time": start.isoformat().replace("+00:00", "Z"),
         "away_team": str(game["away_display_name"]),
         "home_team": str(game["home_display_name"]),
-        "away_moneyline": _american_odds(
-            (away_moneyline or {}).get("price")
-        ),
-        "home_moneyline": _american_odds(
-            (home_moneyline or {}).get("price")
-        ),
-        "away_spread": _number(
-            (away_spread or {}).get("point"), "away spread"
-        ),
-        "away_spread_odds": _american_odds(
-            (away_spread or {}).get("price")
-        ),
-        "home_spread": _number(
-            (home_spread or {}).get("point"), "home spread"
-        ),
-        "home_spread_odds": _american_odds(
-            (home_spread or {}).get("price")
-        ),
-        "total_line": total_line,
-        "over_odds": _american_odds((over or {}).get("price")),
-        "under_odds": _american_odds((under or {}).get("price")),
+        "away_moneyline": _american_odds(away_moneyline.get("odds"), "away moneyline"),
+        "home_moneyline": _american_odds(home_moneyline.get("odds"), "home moneyline"),
+        "away_spread": _number(away_spread.get("spread"), "away spread"),
+        "away_spread_odds": _american_odds(away_spread.get("odds"), "away spread odds"),
+        "home_spread": _number(home_spread.get("spread"), "home spread"),
+        "home_spread_odds": _american_odds(home_spread.get("odds"), "home spread odds"),
+        "total_line": _number(over.get("overUnder"), "game total"),
+        "over_odds": _american_odds(over.get("odds"), "Over odds"),
+        "under_odds": _american_odds(under.get("odds"), "Under odds"),
     }
-
-
-def _request_json(
-    session: requests.Session, path: str, params: dict, api_key: str
-) -> object:
-    response = session.get(
-        f"{API_BASE}{path}",
-        params={**params, "apiKey": api_key},
-        timeout=30,
-    )
-    if not response.ok:
-        if response.status_code == 401:
-            raise RuntimeError(
-                f"The Odds API rejected {API_KEY_ENV} (HTTP 401). Verify that "
-                "the Actions secret contains the active API key from "
-                "the-odds-api.com, copied without quotes or extra whitespace."
-            )
-        if response.status_code == 403:
-            raise RuntimeError(
-                "The Odds API denied the request (HTTP 403). Check that the "
-                "account plan permits this endpoint and has credits remaining."
-            )
-        raise RuntimeError(
-            f"The Odds API request failed with HTTP {response.status_code}."
-        )
-    try:
-        return response.json()
-    except requests.exceptions.JSONDecodeError as error:
-        raise ValueError("The Odds API returned invalid JSON.") from error
 
 
 def _read_cache() -> dict:
     if not ODDS_PATH.exists():
-        return {"history": {}, "attempted": []}
+        return {
+            "source": "SportsGameOdds",
+            "history": {},
+            "attempted": [],
+            "cursors": {},
+            "ranges": {},
+        }
     payload = json.loads(ODDS_PATH.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"{ODDS_PATH} must contain a JSON object.")
-    history = payload.get("history")
-    attempted = payload.get("attempted")
-    if not isinstance(history, dict) or not isinstance(attempted, list):
-        raise ValueError(f"{ODDS_PATH} has an invalid history cache.")
-    return {"history": history, "attempted": attempted}
+    if payload.get("source") != "SportsGameOdds":
+        logger.warning("Ignoring historical odds cache from a different provider.")
+        return {
+            "source": "SportsGameOdds",
+            "history": {},
+            "attempted": [],
+            "cursors": {},
+            "ranges": {},
+        }
+    for field, expected_type in (
+        ("history", dict),
+        ("attempted", list),
+        ("cursors", dict),
+        ("ranges", dict),
+    ):
+        if not isinstance(payload.get(field), expected_type):
+            payload[field] = expected_type()
+    return {
+        "source": "SportsGameOdds",
+        "history": payload["history"],
+        "attempted": payload["attempted"],
+        "cursors": payload["cursors"],
+        "ranges": payload["ranges"],
+    }
+
+
+def _date_param(value: datetime) -> str:
+    return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _request_page(
+    session: requests.Session, params: dict, api_key: str
+) -> tuple[list[dict], str | None]:
+    response = session.get(
+        API_URL,
+        headers={"x-api-key": api_key},
+        params=params,
+        timeout=30,
+    )
+    if response.status_code == 401:
+        raise RuntimeError(
+            f"SportsGameOdds rejected {API_KEY_ENV} (HTTP 401). Check the "
+            "repository secret against the active key used by the NFL team-totals workflow."
+        )
+    if response.status_code == 403:
+        raise RuntimeError(
+            "SportsGameOdds denied the request (HTTP 403). Historical event "
+            "odds require the Pro plan or higher; check the subscription and billing."
+        )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        error = payload.get("error", "invalid events response") if isinstance(payload, dict) else "invalid response"
+        raise ValueError(f"SportsGameOdds returned an unsuccessful response: {error}")
+    events = payload.get("data")
+    if not isinstance(events, list) or any(not isinstance(item, dict) for item in events):
+        raise ValueError("SportsGameOdds events response has an invalid data list.")
+    cursor = payload.get("nextCursor")
+    if cursor is not None and not isinstance(cursor, str):
+        raise ValueError("SportsGameOdds returned an invalid pagination cursor.")
+    return events, cursor
+
+
+def _format_odds_cache(cache: dict, now: datetime) -> dict:
+    return {
+        "source": "SportsGameOdds",
+        "bookmaker": "DraftKings",
+        "generated_at": now.isoformat(),
+        "history": cache["history"],
+        "attempted": sorted(cache["attempted"], key=int),
+        "cursors": cache["cursors"],
+        "ranges": cache["ranges"],
+    }
 
 
 def refresh_odds(
@@ -396,19 +373,15 @@ def refresh_odds(
     schedules=None,
     now: datetime | None = None,
     session: requests.Session | None = None,
-    max_historical_snapshots: int = MAX_HISTORICAL_SNAPSHOTS_PER_RUN,
+    max_historical_pages: int = MAX_HISTORICAL_PAGES_PER_RUN,
 ) -> tuple[dict, dict]:
     if not api_key or not api_key.strip():
         raise ValueError(f"{API_KEY_ENV} must not be empty.")
+    if isinstance(max_historical_pages, bool) or not isinstance(max_historical_pages, int) or max_historical_pages < 0:
+        raise ValueError("max_historical_pages must be a non-negative integer.")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("'now' must include timezone information.")
-    if (
-        isinstance(max_historical_snapshots, bool)
-        or not isinstance(max_historical_snapshots, int)
-        or max_historical_snapshots < 0
-    ):
-        raise ValueError("max_historical_snapshots must be a non-negative integer.")
     now = now.astimezone(timezone.utc)
     schedules = schedules if schedules is not None else _load_schedules()
     team_ids_by_season, _, _ = _team_scope(schedules)
@@ -418,128 +391,160 @@ def refresh_odds(
     cache = _read_cache()
     history = cache["history"]
     attempted = {str(game_id) for game_id in cache["attempted"]}
-
-    pending = [
-        game
-        for game in scoped_games
-        if game.get("status_type_completed")
-        and str(game.get("game_id")) not in attempted
-    ]
-    snapshots: dict[datetime, list[dict]] = defaultdict(list)
-    for game in pending:
-        snapshots[_snapshot_time(game)].append(game)
-    pending_snapshot_count = len(snapshots)
-    snapshots = dict(sorted(snapshots.items())[:max_historical_snapshots])
-    selected_game_ids = {
-        str(game["game_id"])
-        for snapshot_games in snapshots.values()
-        for game in snapshot_games
-    }
+    cursors = cache["cursors"]
+    ranges = cache["ranges"]
+    games_by_season: dict[int, list[dict]] = defaultdict(list)
+    for game in scoped_games:
+        if game.get("status_type_completed"):
+            games_by_season[int(game["season"])].append(game)
 
     own_session = session is None
     client = session or requests.Session()
     try:
-        for index, (snapshot, snapshot_games) in enumerate(snapshots.items(), 1):
-            payload = _request_json(
-                client,
-                f"/historical/sports/{SPORT_KEY}/odds",
-                {
-                    "bookmakers": BOOKMAKER,
-                    "markets": ",".join(HISTORICAL_MARKETS),
-                    "date": snapshot.isoformat(timespec="seconds").replace("+00:00", "Z"),
-                    "oddsFormat": "american",
-                },
-                api_key,
-            )
-            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                raise ValueError("The Odds API historical response has no data list.")
-            matched: dict[str, dict] = {}
-            for event in payload["data"]:
-                if not isinstance(event, dict):
-                    raise ValueError("The Odds API returned an invalid historical event.")
-                game = _match_schedule_game(event, aliases, pair_index)
-                if game is not None and str(game["game_id"]) in selected_game_ids:
-                    game_id = str(game["game_id"])
-                    if game_id in matched:
-                        raise ValueError(
-                            f"The Odds API returned duplicate odds for game {game_id}."
-                        )
-                    matched[game_id] = _extract_history_lines(event, aliases)
+        pages_remaining = max_historical_pages
+        for season, season_games in sorted(games_by_season.items()):
+            pending = [
+                game for game in season_games
+                if str(game["game_id"]) not in attempted
+            ]
+            if not pending or pages_remaining == 0:
+                continue
 
-            for game in snapshot_games:
-                game_id = str(game["game_id"])
-                lines = matched.get(game_id, {})
-                available = (
-                    lines.get("home_spread") is not None
-                    or lines.get("total_line") is not None
-                )
-                history[game_id] = {
-                    "season": int(game["season"]),
-                    "home_spread": lines.get("home_spread"),
-                    "total_line": lines.get("total_line"),
-                    "snapshot_time": snapshot.isoformat().replace("+00:00", "Z"),
-                    "status": "available" if available else "unavailable",
+            range_info = ranges.get(str(season))
+            cursor = cursors.get(str(season))
+            if cursor and isinstance(range_info, dict):
+                starts_after = range_info["starts_after"]
+                starts_before = range_info["starts_before"]
+            else:
+                starts = [_game_start(game) for game in pending]
+                starts_after = _date_param(min(starts))
+                starts_before = _date_param(max(starts) + timedelta(days=1))
+                ranges[str(season)] = {
+                    "starts_after": starts_after,
+                    "starts_before": starts_before,
                 }
-                attempted.add(game_id)
-            if index % 100 == 0:
-                logger.info(
-                    "Fetched historical odds for %s of %s snapshot times",
-                    index,
-                    len(snapshots),
-                )
-            if index < len(snapshots):
-                time.sleep(0.05)
+                cursor = None
 
-        current_games = [
+            params = {
+                "leagueID": LEAGUE_ID,
+                "finalized": "true",
+                "includeOpenCloseOdds": "true",
+                "oddID": ",".join(HISTORICAL_ODDS),
+                "bookmakerID": BOOKMAKER_ID,
+                "startsAfter": starts_after,
+                "startsBefore": starts_before,
+                "limit": 100,
+            }
+            seen_cursors = set()
+            while pages_remaining > 0:
+                page_params = {**params}
+                if cursor:
+                    if cursor in seen_cursors:
+                        raise ValueError("SportsGameOdds repeated a pagination cursor.")
+                    seen_cursors.add(cursor)
+                    page_params["cursor"] = cursor
+                events, next_cursor = _request_page(client, page_params, api_key)
+                pages_remaining -= 1
+                for event in events:
+                    if event.get("leagueID") not in (None, LEAGUE_ID):
+                        continue
+                    game = _match_schedule_game(event, aliases, pair_index)
+                    if game is None or int(game["season"]) != season:
+                        continue
+                    game_id = str(game["game_id"])
+                    if game_id in attempted:
+                        continue
+                    lines = _extract_history_lines(event)
+                    available = (
+                        lines["home_spread"] is not None
+                        or lines["total_line"] is not None
+                    )
+                    history[game_id] = {
+                        "season": season,
+                        **lines,
+                        "status": "available" if available else "unavailable",
+                    }
+                    attempted.add(game_id)
+
+                if not events or not next_cursor:
+                    cursors.pop(str(season), None)
+                    range_start = _parse_datetime(starts_after)
+                    range_end = _parse_datetime(starts_before)
+                    for game in season_games:
+                        game_id = str(game["game_id"])
+                        start = _game_start(game)
+                        if (
+                            game_id not in attempted
+                            and range_start <= start < range_end
+                        ):
+                            history[game_id] = {
+                                "season": season,
+                                "home_spread": None,
+                                "total_line": None,
+                                "status": "unavailable",
+                            }
+                            attempted.add(game_id)
+                    ranges.pop(str(season), None)
+                    break
+                cursor = next_cursor
+                cursors[str(season)] = cursor
+            if pages_remaining == 0:
+                break
+
+        future_games = [
             game
             for game in scoped_games
             if int(game["season"]) == DAYTON_SCHEDULE_SEASON
             and not game.get("status_type_completed")
+            and _game_start(game) > now
         ]
-        current_pair_index = _pair_index(current_games)
-        current_payload = _request_json(
-            client,
-            f"/sports/{SPORT_KEY}/odds",
-            {
-                "bookmakers": BOOKMAKER,
-                "markets": ",".join(UPCOMING_MARKETS),
-                "oddsFormat": "american",
-                "dateFormat": "iso",
-            },
-            api_key,
-        )
-        if not isinstance(current_payload, list):
-            raise ValueError("The Odds API upcoming response must be a JSON list.")
         futures_by_id = {}
-        for event in current_payload:
-            if not isinstance(event, dict):
-                raise ValueError("The Odds API returned an invalid upcoming event.")
-            if _parse_datetime(event.get("commence_time")) <= now:
-                continue
-            game = _match_schedule_game(event, aliases, current_pair_index)
-            if game is None:
-                continue
-            game_id = str(game["game_id"])
-            if game_id in futures_by_id:
-                raise ValueError(
-                    f"The Odds API returned duplicate upcoming odds for game {game_id}."
-                )
-            futures_by_id[game_id] = _extract_future_lines(
-                event, game, aliases
+        if future_games:
+            starts_before = _date_param(
+                max(_game_start(game) for game in future_games) + timedelta(days=1)
             )
+            params = {
+                "leagueID": LEAGUE_ID,
+                "oddsAvailable": "true",
+                "includeOpenCloseOdds": "false",
+                "oddID": ",".join(UPCOMING_ODDS),
+                "bookmakerID": BOOKMAKER_ID,
+                "startsAfter": _date_param(now),
+                "startsBefore": starts_before,
+                "limit": 100,
+            }
+            cursor = None
+            seen_cursors = set()
+            while True:
+                page_params = {**params}
+                if cursor:
+                    if cursor in seen_cursors:
+                        raise ValueError("SportsGameOdds repeated an upcoming pagination cursor.")
+                    seen_cursors.add(cursor)
+                    page_params["cursor"] = cursor
+                events, cursor = _request_page(client, page_params, api_key)
+                for event in events:
+                    if event.get("leagueID") not in (None, LEAGUE_ID):
+                        continue
+                    game = _match_schedule_game(event, aliases, pair_index)
+                    if game is None or int(game["season"]) != DAYTON_SCHEDULE_SEASON:
+                        continue
+                    game_id = str(game["game_id"])
+                    if game_id in futures_by_id:
+                        raise ValueError(
+                            f"SportsGameOdds returned duplicate upcoming game {game_id}."
+                        )
+                    futures_by_id[game_id] = _extract_future_lines(event, game)
+                if not cursor or not events:
+                    break
     finally:
         if own_session:
             client.close()
 
-    odds_payload = {
-        "source": "The Odds API",
-        "bookmaker": "DraftKings",
-        "generated_at": now.isoformat(),
-        "history": history,
-        "attempted": sorted(attempted, key=int),
-    }
+    cache["attempted"] = sorted(attempted, key=int)
+    odds_payload = _format_odds_cache(cache, now)
     futures_payload = {
-        "source": "The Odds API",
+        "source": "SportsGameOdds",
         "bookmaker": "DraftKings",
         "generated_at": now.isoformat(),
         "games": sorted(
@@ -547,14 +552,6 @@ def refresh_odds(
             key=lambda game: (game["commence_time"], game["away_team"]),
         ),
     }
-    remaining = max(0, pending_snapshot_count - len(snapshots))
-    if remaining:
-        logger.info(
-            "%s historical snapshot requests remain; at most %s were fetched "
-            "this run to limit API credit usage.",
-            remaining,
-            max_historical_snapshots,
-        )
     return odds_payload, futures_payload
 
 
@@ -562,18 +559,27 @@ def refresh_and_export(api_key: str | None = None) -> None:
     api_key = api_key or os.environ.get(API_KEY_ENV)
     if not api_key:
         raise RuntimeError(
-            f"Set the {API_KEY_ENV} environment variable using a GitHub Actions "
-            "repository secret; do not commit or paste the API key."
+            f"Set the {API_KEY_ENV} environment variable using the existing "
+            "GitHub Actions repository secret; do not commit or paste the API key."
         )
     schedules = _load_schedules()
     odds_payload, futures_payload = refresh_odds(api_key, schedules=schedules)
     _write_json(ODDS_PATH, odds_payload)
     _write_json(FUTURES_PATH, futures_payload)
     export_mbb_data(schedules=schedules, odds_payload=odds_payload)
+    attempted = set(odds_payload["attempted"])
+    team_ids_by_season, _, _ = _team_scope(schedules)
+    remaining = sum(
+        str(game["game_id"]) not in attempted
+        for game in _scope_games(schedules, team_ids_by_season)
+        if game.get("status_type_completed")
+    )
     logger.info(
-        "Published %s cached historical lines and %s upcoming DraftKings games.",
+        "Published %s cached historical lines, %s upcoming DraftKings games, "
+        "and %s historical games remain to be checked.",
         len(odds_payload["history"]),
         len(futures_payload["games"]),
+        remaining,
     )
 
 

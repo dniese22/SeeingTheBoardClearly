@@ -16,14 +16,14 @@ jobs:
       contents: write
 
     steps:
-      - name: Check Odds API secret
+      - name: Check SportsGameOdds API secret
         id: odds-key
         env:
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
         run: |
-          if [ -z "$ODDS_API_KEY" ]; then
+          if [ -z "$SPORTSGAMEODDS_API_KEY" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Add the ODDS_API_KEY Actions secret to enable basketball odds updates."
+            echo "::warning::Add the SPORTSGAMEODDS_API_KEY Actions secret to enable basketball odds updates."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -45,7 +45,7 @@ jobs:
       - name: Refresh basketball odds and metrics
         if: steps.odds-key.outputs.configured == 'true'
         env:
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
         run: python mbb_odds.py
 
       - name: Commit and push updated data

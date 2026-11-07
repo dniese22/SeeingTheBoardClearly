@@ -61,17 +61,18 @@ plus teams on Dayton's 2026-27 schedule.
 Basketball history includes Win, Over, and Cover ATS records and percentages,
 plus average points for and against. Historical spreads and totals, along with
 upcoming moneyline, spread, and total odds, come from DraftKings through
-[The Odds API](https://the-odds-api.com/). Configure a paid API key as the
-GitHub Actions repository secret `ODDS_API_KEY`; do not commit it or paste it
-into chat. The **Update Men's Basketball Odds** workflow runs daily and can
-also be started manually. It fetches at most 10 historical snapshot times per
-run to bound credit usage while it backfills the included seasons. Historical
-requests use two markets (spreads and totals); The Odds API charges historical
-odds by market and region, so review your plan and credit balance before
-enabling the secret. At the documented US-region rates, a full 10-snapshot
-backfill run can use about 203 credits (200 historical plus 3 upcoming); after
-the backfill, the daily upcoming refresh uses about 3 credits. Until the secret
-is configured, the workflow reports a warning and skips updates.
+[SportsGameOdds](https://sportsgameodds.com/). The workflow uses the existing
+GitHub Actions repository secret `SPORTSGAMEODDS_API_KEY`, also used for NFL
+team totals; no new API key is needed if that secret is already configured.
+The **Update Men's Basketball Odds** workflow runs daily and can also be
+started manually. It fetches at most 10 historical event pages per run and
+continues the paginated backfill on later runs. SportsGameOdds documents
+historical odds as available on the Pro plan or higher, generally from February
+2024 onward, with less complete NCAA Basketball coverage than major leagues.
+The 2024-25 season may therefore have missing early-game lines. Check the
+provider's NCAAB coverage and plan before relying on these records. Once the
+historical backfill completes, daily upcoming odds updates use the existing
+SportsGameOdds credential.
 
 The score exporter also runs with the daily data workflow. Basketball JSON is
 published under `static/data/mbb/`; each generated JSON file is checked against

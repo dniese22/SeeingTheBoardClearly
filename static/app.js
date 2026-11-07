@@ -1661,7 +1661,7 @@ async function loadCurrentView() {
       }
       if (league === "MBB") {
         if (
-          futures.source !== "The Odds API" ||
+          futures.source !== "SportsGameOdds" ||
           futures.bookmaker !== "DraftKings" ||
           !Array.isArray(futures.games)
         ) {
