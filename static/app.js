@@ -540,7 +540,30 @@ async function fetchMetrics(season, lastN, league = currentLeague) {
   const seasonPath = season ?? "all";
   const lastNPath = lastN ?? "full";
   const url = `${leagueDataPath(league)}/${seasonPath}/${lastNPath}.json`;
-  const data = await fetchJSON(url, { cache: "no-store" });
+  let data = await fetchJSON(url, { cache: "no-store" });
+  if (league === "MBB" && Array.isArray(data.parts)) {
+    if (
+      !Number.isInteger(data.rowCount) || data.rowCount < 0 ||
+      data.parts.some((part) => typeof part !== "string" ||
+        !new RegExp(`^${lastNPath}\\.part[0-9]{3,}\\.json$`).test(part)) ||
+      new Set(data.parts).size !== data.parts.length
+    ) {
+      throw new Error("Invalid MBB metrics manifest.");
+    }
+    const parts = await Promise.all(
+      data.parts.map((part) =>
+        fetchJSON(`${leagueDataPath(league)}/${seasonPath}/${part}`, { cache: "no-store" })
+      )
+    );
+    if (parts.some((part) => !Array.isArray(part))) {
+      throw new Error("Invalid MBB metrics part.");
+    }
+    const rows = parts.flat();
+    if (rows.length !== data.rowCount) {
+      throw new Error("MBB metrics parts do not match the manifest row count.");
+    }
+    data = { maxGames: data.maxGames, rows };
+  }
   seasonMetricsCache.set(key, data);
   return data;
 }

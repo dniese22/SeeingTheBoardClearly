@@ -12,6 +12,7 @@ OUTPUT_DIR = ROOT_DIR / "static" / "data" / "mbb"
 MIN_SEASON = 2027
 DAYTON_SCHEDULE_SEASON = 2027
 MAX_JSON_BYTES = 90 * 1024 * 1024
+METRICS_PART_MAX_BYTES = 128 * 1024
 logger = logging.getLogger(__name__)
 
 
@@ -250,6 +251,32 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(content, encoding="utf-8")
 
 
+def _write_metrics_parts(folder: Path, name: str, payload: dict) -> set[str]:
+    limit = min(METRICS_PART_MAX_BYTES, MAX_JSON_BYTES)
+    rows = payload["rows"]
+    parts = []
+    current = []
+    current_size = 2
+    for row in rows:
+        row_size = len(json.dumps(row, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+        if row_size + 2 > limit:
+            raise ValueError(f"A single MBB row exceeds the {limit}-byte part limit.")
+        if current and current_size + 1 + row_size > limit:
+            parts.append(current)
+            current = []
+            current_size = 2
+        current_size += row_size + (1 if current else 0)
+        current.append(row)
+    if current:
+        parts.append(current)
+    filenames = [f"{name}.part{index:03d}.json" for index in range(1, len(parts) + 1)]
+    manifest = {"maxGames": payload["maxGames"], "parts": filenames, "rowCount": len(rows)}
+    for filename, part in zip(filenames, parts):
+        _write_json(folder / filename, part)
+    _write_json(folder / f"{name}.json", manifest)
+    return {f"{name}.json", *filenames}
+
+
 def _export_full_and_windows(
     schedules: pl.DataFrame,
     team_ids_by_season: dict[int, set[int]],
@@ -263,10 +290,10 @@ def _export_full_and_windows(
         schedules, team_ids_by_season, team_names, odds_by_game=odds_by_game,
         team_metadata=team_metadata, ap_ranks=ap_ranks,
     )
-    _write_json(folder / "full.json", full)
+    expected_files = _write_metrics_parts(folder, "full", full)
     for last_n in range(1, full["maxGames"]):
-        _write_json(
-            folder / f"{last_n}.json",
+        expected_files.update(_write_metrics_parts(
+            folder, str(last_n),
             _payload(
                 schedules,
                 team_ids_by_season,
@@ -276,10 +303,7 @@ def _export_full_and_windows(
                 team_metadata,
                 ap_ranks,
             ),
-        )
-    expected_files = {"full.json"} | {
-        f"{last_n}.json" for last_n in range(1, full["maxGames"])
-    }
+        ))
     _prune_json_exports(folder, expected_files)
     return full["maxGames"]
 

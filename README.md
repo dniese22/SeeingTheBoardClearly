@@ -100,8 +100,10 @@ ESPN backfill.
 Unmatched provider events and remaining credits are reported in workflow logs.
 
 The score exporter also runs with the daily data workflow. Basketball JSON is
-published under `static/data/mbb/`; each generated JSON file is checked against
-a 90 MiB cap, below GitHub's 100 MB per-file limit.
+published under `static/data/mbb/`. Each season and Previous Games window has
+a small manifest and numbered team-statistics parts capped at 128 KiB each;
+the browser loads and combines the parts. The separate odds cache and other
+JSON files retain the 90 MiB per-file safety check.
 
 CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
 `cfb_data.py` refreshes the history and next-game matchups. The hourly

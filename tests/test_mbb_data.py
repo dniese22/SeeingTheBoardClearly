@@ -13,6 +13,7 @@ from mbb_data import (
     _payload,
     _team_scope,
     _write_json,
+    _write_metrics_parts,
     export_mbb_data,
 )
 
@@ -278,11 +279,49 @@ class MbbDataTests(unittest.TestCase):
             exported = json.loads(
                 (output_dir / "2027" / "full.json").read_text(encoding="utf-8")
             )
-            self.assertTrue(all(row["season"] == DAYTON_SCHEDULE_SEASON for row in exported["rows"]))
-            duke = next(row for row in exported["rows"] if row["team_id"] == 150)
+            rows = [row for part in exported["parts"] for row in json.loads(
+                (output_dir / "2027" / part).read_text(encoding="utf-8")
+            )]
+            self.assertEqual(exported["rowCount"], len(rows))
+            self.assertTrue(all(row["season"] == DAYTON_SCHEDULE_SEASON for row in rows))
+            duke = next(row for row in rows if row["team_id"] == 150)
             self.assertEqual((duke["conference"], duke["ap_rank"]), ("ACC", 2))
             window = json.loads((output_dir / "2027" / "1.json").read_text(encoding="utf-8"))
-            self.assertEqual(next(row for row in window["rows"] if row["team_id"] == 150)["ap_rank"], 2)
+            window_rows = [row for part in window["parts"] for row in json.loads(
+                (output_dir / "2027" / part).read_text(encoding="utf-8")
+            )]
+            self.assertEqual(next(row for row in window_rows if row["team_id"] == 150)["ap_rank"], 2)
+
+    def test_metrics_parts_preserve_rows_and_byte_limit(self):
+        payload = {"maxGames": 4, "rows": [
+            {"team_name": f"Team {index} \u00e9", "value": index}
+            for index in range(20)
+        ]}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with patch("mbb_data.METRICS_PART_MAX_BYTES", 100):
+                files = _write_metrics_parts(folder, "full", payload)
+            manifest = json.loads((folder / "full.json").read_text(encoding="utf-8"))
+            self.assertGreater(len(manifest["parts"]), 1)
+            self.assertEqual(files, {"full.json", *manifest["parts"]})
+            self.assertEqual(manifest["rowCount"], len(payload["rows"]))
+            self.assertEqual(manifest["maxGames"], 4)
+            self.assertEqual(
+                [row for name in manifest["parts"] for row in json.loads(
+                    (folder / name).read_text(encoding="utf-8")
+                )],
+                payload["rows"],
+            )
+            for name in manifest["parts"]:
+                self.assertLessEqual((folder / name).stat().st_size, 100)
+
+    def test_metrics_reject_single_oversized_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("mbb_data.METRICS_PART_MAX_BYTES", 20):
+                with self.assertRaisesRegex(ValueError, "single MBB row"):
+                    _write_metrics_parts(Path(directory), "full", {
+                        "maxGames": 1, "rows": [{"name": "a" * 100}],
+                    })
 
     def test_json_export_is_valid_and_respects_the_size_cap(self):
         teams_by_season, names = _team_scope(self.teams)
