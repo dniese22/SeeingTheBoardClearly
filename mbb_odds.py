@@ -18,6 +18,7 @@ from mbb_data import (
     MIN_SEASON,
     OUTPUT_DIR,
     _load_schedules,
+    _load_team_metadata,
     _team_scope,
     _write_json,
     export_mbb_data,
@@ -274,6 +275,8 @@ def _extract_future_lines(event: dict, game: dict) -> dict:
         "commence_time": start.isoformat().replace("+00:00", "Z"),
         "away_team": str(game["away_display_name"]),
         "home_team": str(game["home_display_name"]),
+        "away_team_id": int(game["away_id"]),
+        "home_team_id": int(game["home_id"]),
         "away_moneyline": _american_odds(away_moneyline.get("odds"), "away moneyline"),
         "home_moneyline": _american_odds(home_moneyline.get("odds"), "home moneyline"),
         "away_spread": _number(away_spread.get("spread"), "away spread"),
@@ -296,11 +299,7 @@ def _read_cache() -> dict:
     if not isinstance(payload, dict):
         raise ValueError(f"{ODDS_PATH} must contain a JSON object.")
     if payload.get("source") != "SportsGameOdds":
-        logger.warning("Ignoring historical odds cache from a different provider.")
-        return {
-            "source": "SportsGameOdds",
-            "history": {},
-        }
+        raise ValueError(f"{ODDS_PATH} belongs to a different odds provider; refusing to overwrite it.")
     if not isinstance(payload.get("history"), dict):
         raise ValueError(f"{ODDS_PATH} has an invalid historical odds cache.")
     return {
@@ -379,7 +378,7 @@ def refresh_odds(
         raise ValueError("'now' must include timezone information.")
     now = now.astimezone(timezone.utc)
     schedules = schedules if schedules is not None else _load_schedules()
-    team_ids_by_season, _, _ = _team_scope(schedules)
+    team_ids_by_season, _ = _team_scope(_load_team_metadata())
     scoped_games = _scope_games(schedules, team_ids_by_season)
     aliases = _team_aliases(schedules)
     pair_index = _pair_index(scoped_games)

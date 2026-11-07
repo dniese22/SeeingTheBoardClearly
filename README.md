@@ -54,29 +54,50 @@ Team column is sized to the wider word.
 ## Men's college basketball
 
 The site also has a men's NCAA Division I basketball tab. SportsDataverse
-schedule data provides 2026-27 final scores. The included teams are members of
-the ACC, Big Ten, Big 12, SEC, or Atlantic 10, plus teams on Dayton's 2026-27
-schedule.
+schedule data provides 2026-27 final scores for Division I teams. The MBB
+Teams filter defaults to all teams and can select any conference or the current
+AP Top 25. In Futures, a game appears when either team matches the filter.
+Conference membership and AP rankings are refreshed with the basketball
+exports; rankings come from the current-season ESPN AP poll.
 
 The MBB tab retains only the 2026-27 season. Win and average points For/Against
 are calculated from final scores regardless of odds availability. Over and
-Cover ATS are calculated only for games whose DraftKings total and spread were
-captured before tipoff; games already completed before odds collection began
-remain without those betting lines.
+Cover ATS are calculated using DraftKings total and spread lines. Previously
+captured pregame lines are retained; missing lines for completed games are
+backfilled from ESPN's DraftKings closing markets where available.
+History supports Overall, Home, and Away splits; the Previous Games window is
+selected before the split. Records show pushes as a third number when present,
+and percentages exclude pushes. Bracketed Over and ATS differences are the
+average result relative to the saved total or team spread.
 
-The **Update Men's Basketball Odds** workflow runs daily and can also be
-started manually. It requests upcoming NCAA Basketball odds from DraftKings
-through [SportsGameOdds](https://sportsgameodds.com/) for the next 24 hours,
-then saves captured lines with the game results so Over and Cover ATS can be
-calculated after games finish. It does not request paid historical odds. The
-workflow uses the existing `SPORTSGAMEODDS_API_KEY` Actions secret and spaces
-requests to respect the free plan's 10-requests-per-minute limit. If the
-secret is unavailable, the workflow still refreshes score-derived stats and
-retains previously captured lines. Coverage depends on lines being available
-when the daily odds update runs; uncaptured games remain blank for Over/Cover
-ATS. If the key is missing or the provider is temporarily unavailable, scores
-and cached metrics still publish. NCAA odds data availability and the free
-plan's monthly object limit may also affect coverage.
+MBB Futures shows each team's Win, Over, and Cover ATS history beside the
+upcoming DraftKings odds. These histories use the selected Previous Games
+window and display as records or percentages. Unavailable lines or team
+statistics are shown as dashes rather than counted as losses.
+
+The **Update Men's Basketball Odds** workflow runs at 10:30 and 22:30 UTC and
+can also be started manually. It requests upcoming DraftKings moneylines,
+spreads, and totals from [The Odds API](https://the-odds-api.com/) using the
+`ODDS_API_KEY` Actions secret. Each successful update saves the latest
+available pregame lines by game; after tipoff these become the historical
+lines used for Over and Cover ATS. They are snapshots, not guaranteed closing
+lines. Games without saved lines remain blank for those metrics.
+
+The Odds API free plan does not include historical backfill. The daily
+**Update Betting Data** workflow separately checks ESPN's public game summary
+for DraftKings closing lines for completed games without captured lines.
+ESPN's endpoint is undocumented and may omit games or markets; missing lines
+remain unavailable, not losses. Already checked games with missing lines can
+be rechecked by running `python mbb_espn_history.py --retry-missing`. ESPN
+backfills do not replace previously captured pregame lines.
+
+Each scheduled Odds API request
+costs up to 3 credits, or up to 186 credits in a 31-day month; manual runs and
+other uses of the same key consume additional credits. Missing secrets, API
+failures, or exhausted credits fail the odds workflow without replacing saved
+lines. The separate daily score export continues to use the saved cache and
+ESPN backfill.
+Unmatched provider events and remaining credits are reported in workflow logs.
 
 The score exporter also runs with the daily data workflow. Basketball JSON is
 published under `static/data/mbb/`; each generated JSON file is checked against

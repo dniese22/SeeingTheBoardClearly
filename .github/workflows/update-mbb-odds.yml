@@ -2,7 +2,7 @@ name: Update Men's Basketball Odds
 
 on:
   schedule:
-    - cron: "30 10 * * *"
+    - cron: "30 10,22 * * *"
   workflow_dispatch: {}
 
 concurrency:
@@ -16,14 +16,15 @@ jobs:
       contents: write
 
     steps:
-      - name: Check SportsGameOdds API secret
+      - name: Check The Odds API secret
         id: odds-key
         env:
-          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
-          if [ -z "$SPORTSGAMEODDS_API_KEY" ]; then
+          if [ -z "$ODDS_API_KEY" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Add the SPORTSGAMEODDS_API_KEY Actions secret to enable basketball odds updates."
+            echo "::error::Add the ODDS_API_KEY Actions secret to enable basketball odds updates."
+            exit 1
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -41,8 +42,8 @@ jobs:
 
       - name: Refresh basketball odds and metrics
         env:
-          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
-        run: python mbb_odds.py
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python mbb_the_odds_api.py
 
       - name: Commit and push updated data
         run: |

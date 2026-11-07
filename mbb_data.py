@@ -11,8 +11,6 @@ ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT_DIR / "static" / "data" / "mbb"
 MIN_SEASON = 2027
 DAYTON_SCHEDULE_SEASON = 2027
-DAYTON_TEAM_ID = 2168
-CONFERENCE_IDS = {2, 3, 7, 8, 23}
 MAX_JSON_BYTES = 90 * 1024 * 1024
 logger = logging.getLogger(__name__)
 
@@ -27,65 +25,112 @@ def _integer(value: object) -> int | None:
 
 
 def _team_scope(
-    schedules: pl.DataFrame,
-) -> tuple[dict[int, set[int]], dict[int, str], set[int]]:
-    required = {
-        "season",
-        "home_id",
-        "home_conference_id",
-        "home_display_name",
-        "away_id",
-        "away_conference_id",
-        "away_display_name",
-    }
-    missing = required.difference(schedules.columns)
-    if missing:
-        raise ValueError(
-            "SportsDataverse MBB schedule is missing required fields: "
-            + ", ".join(sorted(missing))
-        )
+    teams: dict[int, dict],
+) -> tuple[dict[int, set[int]], dict[int, str]]:
+    if not teams:
+        raise RuntimeError("No Division I basketball teams were returned.")
+    return (
+        {DAYTON_SCHEDULE_SEASON: set(teams)},
+        {team_id: info["name"] for team_id, info in teams.items()},
+    )
 
-    games = schedules.filter(
-        pl.col("season") == DAYTON_SCHEDULE_SEASON
-    ).to_dicts()
-    dayton_games = [
-        game
-        for game in games
-        if game["season"] == DAYTON_SCHEDULE_SEASON
-        and DAYTON_TEAM_ID in (game["home_id"], game["away_id"])
-    ]
-    if not dayton_games:
-        raise RuntimeError(
-            f"No Dayton games found in the {DAYTON_SCHEDULE_SEASON} schedule."
-        )
 
-    dayton_team_ids = {DAYTON_TEAM_ID}
-    for game in dayton_games:
-        dayton_team_ids.add(
-            game["away_id"] if game["home_id"] == DAYTON_TEAM_ID else game["home_id"]
-        )
+def _load_team_metadata() -> dict[int, dict]:
+    from sportsdataverse.mbb import load_mbb_group_seasons, load_mbb_team_group_seasons
 
-    team_ids_by_season: dict[int, set[int]] = defaultdict(set)
-    team_names: dict[int, str] = {}
-    for game in games:
-        season = _integer(game.get("season"))
-        if season is None:
+    groups = load_mbb_group_seasons().filter(
+        (pl.col("season") == DAYTON_SCHEDULE_SEASON)
+        & (pl.col("level") == "conference")
+    )
+    conferences = {row["group_id"]: row["name"] for row in groups.to_dicts()}
+    memberships = load_mbb_team_group_seasons(seasons=[DAYTON_SCHEDULE_SEASON])
+    teams = {}
+    for row in memberships.to_dicts():
+        if row["subdivision_id"] != "mbb:d1" or row["team_id_source"] != "espn":
             continue
-        for side in ("home", "away"):
-            team_id = _integer(game.get(f"{side}_id"))
-            if team_id is None:
-                continue
-            conference_id = _integer(game.get(f"{side}_conference_id"))
-            if conference_id not in CONFERENCE_IDS and team_id not in dayton_team_ids:
-                continue
-            team_ids_by_season[season].add(team_id)
-            name = game.get(f"{side}_display_name")
-            if name:
-                team_names[team_id] = str(name)
+        team_id = _integer(row["team_id"])
+        conference = conferences.get(row["conference_id"])
+        if team_id is None or not row["team_name"] or not conference:
+            raise ValueError(f"Invalid Division I basketball membership: {row}")
+        if team_id in teams:
+            raise ValueError(f"Duplicate Division I basketball team ID: {team_id}")
+        teams[team_id] = {"name": row["team_name"], "conference": conference}
+    if not teams:
+        raise RuntimeError("SportsDataverse returned no Division I basketball memberships.")
+    return teams
 
-    if not team_ids_by_season:
-        raise RuntimeError("No teams matched the configured MBB data scope.")
-    return dict(team_ids_by_season), team_names, dayton_team_ids
+
+def _performance_metrics(games: list[dict]) -> dict:
+    wins = losses = 0
+    over_wins = over_losses = over_pushes = 0
+    ats_wins = ats_losses = ats_pushes = 0
+    points_for = []
+    points_against = []
+    over_line_diffs = []
+    ats_line_diffs = []
+    for game in games:
+        is_home = game["team_side"] == "home"
+        team_score = game["home_score"] if is_home else game["away_score"]
+        opponent_score = game["away_score"] if is_home else game["home_score"]
+        points_for.append(team_score)
+        points_against.append(opponent_score)
+        wins += team_score > opponent_score
+        losses += team_score < opponent_score
+        if game["total_line"] is not None:
+            margin = game["home_score"] + game["away_score"] - game["total_line"]
+            over_line_diffs.append(margin)
+            over_wins += margin > 0
+            over_losses += margin < 0
+            over_pushes += margin == 0
+        if game["home_spread"] is not None:
+            spread = game["home_spread"] if is_home else -game["home_spread"]
+            margin = team_score + spread - opponent_score
+            ats_line_diffs.append(margin)
+            ats_wins += margin > 0
+            ats_losses += margin < 0
+            ats_pushes += margin == 0
+
+    def average(values: list) -> float | None:
+        return sum(values) / len(values) if values else None
+
+    return {
+        "games": len(games),
+        "win_wins": wins,
+        "win_losses": losses,
+        "win_pct": wins / (wins + losses) if wins + losses else None,
+        "over_wins": over_wins,
+        "over_losses": over_losses,
+        "over_pushes": over_pushes,
+        "over_pct": over_wins / (over_wins + over_losses) if over_wins + over_losses else None,
+        "over_line_diff": average(over_line_diffs),
+        "ats_wins": ats_wins,
+        "ats_losses": ats_losses,
+        "ats_pushes": ats_pushes,
+        "ats_pct": ats_wins / (ats_wins + ats_losses) if ats_wins + ats_losses else None,
+        "ats_line_diff": average(ats_line_diffs),
+        "avg_points_for": average(points_for),
+        "avg_points_against": average(points_against),
+        "point_diff": average([a - b for a, b in zip(points_for, points_against)]),
+    }
+
+
+def _current_ap_ranks() -> dict[int, int]:
+    from sportsdataverse.mbb import espn_mbb_rankings
+
+    rankings = espn_mbb_rankings()
+    required = {"poll_short_name", "ranked", "rank", "team_id", "season"}
+    missing = required.difference(rankings.columns)
+    if missing:
+        raise ValueError("MBB rankings missing required fields: " + ", ".join(sorted(missing)))
+    ap = rankings.filter(
+        (pl.col("poll_short_name") == "AP Poll")
+        & (pl.col("season") == DAYTON_SCHEDULE_SEASON)
+        & pl.col("ranked")
+        & pl.col("rank").is_between(1, 25)
+    )
+    if ap.is_empty():
+        raise RuntimeError("SportsDataverse returned no current-season MBB AP Top 25.")
+    return {int(row["team_id"]): int(row["rank"]) for row in ap.to_dicts()}
 
 
 def _payload(
@@ -94,6 +139,8 @@ def _payload(
     team_names: dict[int, str],
     last_n: int | None = None,
     odds_by_game: dict[str, dict] | None = None,
+    team_metadata: dict[int, dict] | None = None,
+    ap_ranks: dict[int, int] | None = None,
 ) -> dict:
     required = {
         "season",
@@ -170,52 +217,12 @@ def _payload(
             )
             if last_n is not None:
                 games = games[-last_n:]
-            wins = sum(
-                (game["home_score"] > game["away_score"])
-                if game["team_side"] == "home"
-                else (game["away_score"] > game["home_score"])
-                for game in games
-            )
-            losses = sum(
-                (game["home_score"] < game["away_score"])
-                if game["team_side"] == "home"
-                else (game["away_score"] < game["home_score"])
-                for game in games
-            )
-            over_wins = over_losses = over_pushes = 0
-            ats_wins = ats_losses = ats_pushes = 0
-            points_for = []
-            points_against = []
-            over_line_diffs = []
-            ats_line_diffs = []
-            for game in games:
-                is_home = game["team_side"] == "home"
-                team_score = game["home_score"] if is_home else game["away_score"]
-                opponent_score = game["away_score"] if is_home else game["home_score"]
-                points_for.append(team_score)
-                points_against.append(opponent_score)
-                total_line = game["total_line"]
-                if total_line is not None:
-                    total = game["home_score"] + game["away_score"]
-                    over_line_diffs.append(total - total_line)
-                    if total > total_line:
-                        over_wins += 1
-                    elif total < total_line:
-                        over_losses += 1
-                    else:
-                        over_pushes += 1
-                home_spread = game["home_spread"]
-                if home_spread is not None:
-                    team_spread = home_spread if is_home else -home_spread
-                    ats_margin = team_score + team_spread - opponent_score
-                    ats_line_diffs.append(ats_margin)
-                    if ats_margin > 0:
-                        ats_wins += 1
-                    elif ats_margin < 0:
-                        ats_losses += 1
-                    else:
-                        ats_pushes += 1
-            game_count = len(games)
+            metrics = _performance_metrics(games)
+            for side in ("home", "away"):
+                side_metrics = _performance_metrics(
+                    [game for game in games if game["team_side"] == side]
+                )
+                metrics.update({f"{side}_{key}": value for key, value in side_metrics.items()})
             rows.append(
                 {
                     "season": season,
@@ -223,55 +230,9 @@ def _payload(
                     "team_name": names_by_team.get(
                         (season, team_id), team_names.get(team_id, str(team_id))
                     ),
-                    "games": game_count,
-                    "win_wins": wins,
-                    "win_losses": losses,
-                    "win_pct": wins / (wins + losses) if wins + losses else None,
-                    "over_wins": over_wins,
-                    "over_losses": over_losses,
-                    "over_pushes": over_pushes,
-                    "over_pct": (
-                        over_wins / (over_wins + over_losses)
-                        if over_wins + over_losses
-                        else None
-                    ),
-                    "over_line_diff": (
-                        sum(over_line_diffs) / len(over_line_diffs)
-                        if over_line_diffs
-                        else None
-                    ),
-                    "ats_wins": ats_wins,
-                    "ats_losses": ats_losses,
-                    "ats_pushes": ats_pushes,
-                    "ats_pct": (
-                        ats_wins / (ats_wins + ats_losses)
-                        if ats_wins + ats_losses
-                        else None
-                    ),
-                    "ats_line_diff": (
-                        sum(ats_line_diffs) / len(ats_line_diffs)
-                        if ats_line_diffs
-                        else None
-                    ),
-                    "avg_points_for": (
-                        sum(points_for) / game_count
-                        if game_count
-                        else None
-                    ),
-                    "avg_points_against": (
-                        sum(points_against) / game_count
-                        if game_count
-                        else None
-                    ),
-                    "point_diff": (
-                        sum(
-                            points_for[index] - points_against[index]
-                            for index in range(game_count)
-                        )
-                        / game_count
-                        if game_count
-                        else None
-                    ),
+                    "conference": (team_metadata or {}).get(team_id, {}).get("conference"),
+                    "ap_rank": (ap_ranks or {}).get(team_id),
+                    **metrics,
                 }
             )
     return {"maxGames": max_games, "rows": rows}
@@ -295,9 +256,12 @@ def _export_full_and_windows(
     team_names: dict[int, str],
     folder: Path,
     odds_by_game: dict[str, dict],
+    team_metadata: dict[int, dict],
+    ap_ranks: dict[int, int],
 ) -> int:
     full = _payload(
-        schedules, team_ids_by_season, team_names, odds_by_game=odds_by_game
+        schedules, team_ids_by_season, team_names, odds_by_game=odds_by_game,
+        team_metadata=team_metadata, ap_ranks=ap_ranks,
     )
     _write_json(folder / "full.json", full)
     for last_n in range(1, full["maxGames"]):
@@ -309,6 +273,8 @@ def _export_full_and_windows(
                 team_names,
                 last_n,
                 odds_by_game,
+                team_metadata,
+                ap_ranks,
             ),
         )
     expected_files = {"full.json"} | {
@@ -352,10 +318,14 @@ def _read_odds_cache() -> dict[str, dict]:
 
 
 def export_mbb_data(
-    schedules: pl.DataFrame | None = None, odds_payload: dict | None = None
+    schedules: pl.DataFrame | None = None, odds_payload: dict | None = None,
+    team_metadata: dict[int, dict] | None = None,
+    ap_ranks: dict[int, int] | None = None,
 ) -> None:
     schedules = schedules if schedules is not None else _load_schedules()
-    team_ids_by_season, team_names, _ = _team_scope(schedules)
+    team_metadata = team_metadata if team_metadata is not None else _load_team_metadata()
+    ap_ranks = ap_ranks if ap_ranks is not None else _current_ap_ranks()
+    team_ids_by_season, team_names = _team_scope(team_metadata)
     cached_odds = (
         odds_payload["history"] if odds_payload is not None else _read_odds_cache()
     )
@@ -384,6 +354,8 @@ def export_mbb_data(
             team_names,
             OUTPUT_DIR / str(season),
             cached_odds,
+            team_metadata,
+            ap_ranks,
         )
         logger.info(
             "Exported MBB season %s (%s teams, max %s games)",
@@ -398,6 +370,8 @@ def export_mbb_data(
         team_names,
         OUTPUT_DIR / "all",
         cached_odds,
+        team_metadata,
+        ap_ranks,
     )
     logger.info(
         "Exported MBB team histories (%s seasons, max %s games)",

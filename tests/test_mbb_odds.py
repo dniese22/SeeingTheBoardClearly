@@ -55,6 +55,13 @@ def schedule_game(
 
 class MbbOddsTests(unittest.TestCase):
     def setUp(self):
+        metadata = {
+            150: {"name": "Duke Blue Devils", "conference": "ACC"},
+            2168: {"name": "Dayton Flyers", "conference": "Atlantic 10"},
+        }
+        patcher = patch("mbb_odds._load_team_metadata", return_value=metadata)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.completed_game = schedule_game(
             2027,
             25,
@@ -252,6 +259,8 @@ class MbbOddsTests(unittest.TestCase):
         self.assertEqual(history["history"]["26"]["total_line"], 150.5)
         self.assertEqual(history["history"]["26"]["status"], "captured")
         self.assertEqual(futures["games"][0]["game_id"], 26)
+        self.assertEqual(futures["games"][0]["home_team_id"], 2168)
+        self.assertEqual(futures["games"][0]["away_team_id"], 150)
 
     def test_completed_game_keeps_lines_captured_before_tipoff(self):
         finished_game = {

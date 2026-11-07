@@ -48,12 +48,15 @@ const mbbTab = document.getElementById("mbbTab");
 const bettingViewToggle = document.getElementById("bettingViewToggle");
 const cfbTeamFilterControl = document.getElementById("cfbTeamFilterControl");
 const cfbTeamFilter = document.getElementById("cfbTeamFilter");
+const mbbTeamFilterControl = document.getElementById("mbbTeamFilterControl");
+const mbbTeamFilter = document.getElementById("mbbTeamFilter");
 const narrowTableViewport = window.matchMedia("(max-width: 600px)");
 let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
 let seasons = [];
 let currentLeague = "NFL";
 let cfbTeamFilterValue = "ap_top_25";
+let mbbTeamFilterValue = "all";
 let latestTeamRows = [];
 let selectedTeam = "";
 let currentView = "percentages";
@@ -266,6 +269,9 @@ function getTableColumns() {
       { key: "win", label: "Win (DraftKings ML)", type: "mbb-futures-moneyline" },
       { key: "over", label: "Over / Under", type: "mbb-futures-total" },
       { key: "ats", label: "Spread / ATS", type: "mbb-futures-spread" },
+      { key: "win_history", label: "Win History", type: "mbb-futures-history", metric: "win" },
+      { key: "over_history", label: "Over History", type: "mbb-futures-history", metric: "over" },
+      { key: "ats_history", label: "Cover ATS History", type: "mbb-futures-history", metric: "ats" },
     ];
   }
 
@@ -889,6 +895,32 @@ function cfbGameMatchesFilter(game) {
   );
 }
 
+function teamMatchesFilter(row) {
+  if (currentLeague !== "MBB") {
+    return cfbTeamMatchesFilter(row);
+  }
+  if (mbbTeamFilterValue === "all") {
+    return true;
+  }
+  if (mbbTeamFilterValue === "ap_top_25") {
+    return Number(row.ap_rank) >= 1 && Number(row.ap_rank) <= 25;
+  }
+  return row.conference === mbbTeamFilterValue;
+}
+
+function mbbGameMatchesFilter(game) {
+  if (mbbTeamFilterValue === "all") {
+    return true;
+  }
+  return ["away", "home"].some((side) => {
+    const id = game[`${side}_team_id`];
+    const row = latestTeamRows.find((team) =>
+      id != null ? String(team.team_id) === String(id) : getTeamName(team) === game[`${side}_team`]
+    );
+    return row && teamMatchesFilter(row);
+  });
+}
+
 function updateViewUI() {
   const futuresView = currentView === "futures";
   const isMbb = currentLeague === "MBB";
@@ -904,16 +936,17 @@ function updateViewUI() {
     String(currentView === "percentages")
   );
   futuresViewButton.setAttribute("aria-pressed", String(futuresView));
-  gamesCard.hidden = isMbb && futuresView;
+  gamesCard.hidden = false;
   riskCard.hidden = isMbb;
-  metricControls.hidden = isMbb && futuresView;
+  metricControls.hidden = false;
   columnVisibilityPanel.hidden = false;
   teamControl.hidden = futuresView;
   seasonControl.hidden = futuresView;
   bettingViewToggle.hidden = false;
   highPercentageToggle.hidden = isMbb;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
-  teamLocationToggle.hidden = futuresView || isMbb;
+  mbbTeamFilterControl.hidden = !isMbb;
+  teamLocationToggle.hidden = futuresView;
   seasonSelect.disabled = !futuresView && selectedTeam !== "";
   nflTab.setAttribute("aria-selected", String(currentLeague === "NFL"));
   cfbTab.setAttribute("aria-selected", String(currentLeague === "CFB"));
@@ -962,7 +995,7 @@ function populateTeamDropdown(teamRows) {
   const teams = [
     ...new Set(
       teamRows
-        .filter(cfbTeamMatchesFilter)
+        .filter(teamMatchesFilter)
         .map(getTeamName)
         .filter((name) => name && name !== "Unknown")
     ),
@@ -973,6 +1006,21 @@ function populateTeamDropdown(teamRows) {
     option.textContent = team;
     teamSelect.appendChild(option);
   });
+}
+
+function populateMbbTeamFilter(teamRows) {
+  const conferences = [...new Set(teamRows.map((row) => row.conference).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const options = [["all", "All Teams"], ["ap_top_25", "AP Top 25"],
+    ...conferences.map((conference) => [conference, conference])];
+  mbbTeamFilter.replaceChildren();
+  options.forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    mbbTeamFilter.appendChild(option);
+  });
+  mbbTeamFilter.value = mbbTeamFilterValue;
 }
 
 function populateCfbTeamFilter() {
@@ -1179,6 +1227,11 @@ function getDisplayValue(row, column) {
     };
     return `${row.away_team} ${formatSpread(row.away_spread)} (${row.away_spread_odds ?? "—"})\n${row.home_team} ${formatSpread(row.home_spread)} (${row.home_spread_odds ?? "—"})`;
   }
+  if (column.type === "mbb-futures-history") {
+    return ["away", "home"].map((side) =>
+      `${row[`${side}_team`]} ${formatMbbPerformance(row[`${side}_stats`], column.metric)}`
+    ).join("\n");
+  }
   if (column.type === "team-score-totals") {
     return `${row.away_team} ${row.away_team_total ?? "—"}\n${row.home_team} ${row.home_team_total ?? "—"}`;
   }
@@ -1335,10 +1388,36 @@ function formatMetricRecord(row, key) {
     return `${row.away_team} ${awayRecord} | ${row.home_team} ${homeRecord}`;
   }
   const prefix = teamLocation === "overall" ? "" : `${teamLocation}_`;
+  if (currentLeague === "MBB") {
+    return formatMbbRecord(row, metric, prefix);
+  }
   return formatRecord(
     row[`${prefix}${metric}_wins`],
     row[`${prefix}${metric}_losses`]
   );
+}
+
+function formatMbbRecord(row, metric, prefix = "") {
+  const wins = row?.[`${prefix}${metric}_wins`];
+  const losses = row?.[`${prefix}${metric}_losses`];
+  const pushes = row?.[`${prefix}${metric}_pushes`] ?? 0;
+  if (wins == null || losses == null || wins + losses + pushes === 0) {
+    return "—";
+  }
+  return `${wins}-${losses}${pushes ? `-${pushes}` : ""}`;
+}
+
+function formatMbbPerformance(row, metric) {
+  if (!row) {
+    return "—";
+  }
+  const value = metricDisplayMode === "record"
+    ? formatMbbRecord(row, metric)
+    : formatPct(row[`${metric}_pct`]);
+  if (metric === "over" || metric === "ats") {
+    return `${value} ${formatAverageDifference(row[`${metric}_line_diff`])}`;
+  }
+  return value;
 }
 
 function formatRecord(wins, losses) {
@@ -1365,7 +1444,7 @@ function getMetricValue(row, key) {
       "point_diff",
       "avg_points_for",
       "avg_points_against",
-    ].includes(key)
+    ].concat(currentLeague === "MBB" ? ["ats_line_diff"] : []).includes(key)
   ) {
     return row[`${teamLocation}_${key}`];
   }
@@ -1608,8 +1687,11 @@ function applyPercentageFilter() {
         "val-green"
       );
       setCellContent(cell, cell.dataset.originalText);
-      if (cell.dataset.percentage === "") {
+      if (cell.dataset.percentage === "" && currentLeague !== "MBB") {
         setCellContent(cell, "—");
+        return;
+      }
+      if (cell.dataset.percentage === "") {
         return;
       }
       const value = Number(cell.dataset.percentage);
@@ -1661,18 +1743,37 @@ async function loadCurrentView() {
       }
       if (league === "MBB") {
         if (
-          futures.source !== "SportsGameOdds" ||
+          !["SportsGameOdds", "The Odds API"].includes(futures.source) ||
           futures.bookmaker !== "DraftKings" ||
           !Array.isArray(futures.games)
         ) {
           throw new Error("DraftKings men's basketball futures data is invalid.");
         }
-        setGamesBounds(null);
-        metrics = futures.games;
+        const latestSeason = seasons[seasons.length - 1];
+        const full = await fetchMetrics(latestSeason, null, league);
+        if (version !== requestVersion || currentView !== view || currentLeague !== league) {
+          return;
+        }
+        setGamesBounds(full.maxGames);
+        const lastN = effectiveLastN();
+        const seasonMetrics = lastN === null
+          ? full
+          : await fetchMetrics(latestSeason, lastN, league);
+        if (version !== requestVersion || currentView !== view || currentLeague !== league) {
+          return;
+        }
+        const statsById = new Map(seasonMetrics.rows.map((row) => [String(row.team_id), row]));
+        const statsByName = new Map(seasonMetrics.rows.map((row) => [getTeamName(row), row]));
+        metrics = futures.games.filter(mbbGameMatchesFilter).map((game) => ({
+          ...game,
+          matchup: `${game.away_team} @ ${game.home_team}`,
+          away_stats: statsById.get(String(game.away_team_id)) ?? statsByName.get(game.away_team),
+          home_stats: statsById.get(String(game.home_team_id)) ?? statsByName.get(game.home_team),
+        }));
         renderTable();
         statusEl.textContent = metrics.length
-          ? `Loaded ${metrics.length} upcoming men's college basketball games with DraftKings lines.`
-          : "No upcoming men's college basketball games with DraftKings odds found.";
+          ? `Loaded ${metrics.length} upcoming men's college basketball games with DraftKings lines${describeWindow(lastN)}.`
+          : "No upcoming men's college basketball games with DraftKings odds match the selected filter.";
         return;
       }
       let bettingLines = new Map();
@@ -1788,7 +1889,7 @@ async function loadCurrentView() {
       ? result.rows
           .filter((row) => getTeamName(row) === team)
           .sort((a, b) => Number(b.season) - Number(a.season))
-      : result.rows.filter(cfbTeamMatchesFilter);
+      : result.rows.filter(teamMatchesFilter);
     renderTable();
     const viewType = team ? "seasons" : "teams";
     statusEl.textContent =
@@ -1819,6 +1920,7 @@ function handleLeagueChange(league) {
   currentLeague = league;
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
+  mbbTeamFilterValue = "all";
   if (league === "MBB") {
     currentView = "percentages";
     teamLocation = "overall";
@@ -1830,6 +1932,14 @@ function handleLeagueChange(league) {
 
 function handleCfbTeamFilterChange() {
   cfbTeamFilterValue = cfbTeamFilter.value;
+  selectedTeam = "";
+  populateTeamDropdown(latestTeamRows);
+  updateViewUI();
+  loadCurrentView();
+}
+
+function handleMbbTeamFilterChange() {
+  mbbTeamFilterValue = mbbTeamFilter.value;
   selectedTeam = "";
   populateTeamDropdown(latestTeamRows);
   updateViewUI();
@@ -1893,6 +2003,7 @@ nflTab.addEventListener("click", () => handleLeagueChange("NFL"));
 cfbTab.addEventListener("click", () => handleLeagueChange("CFB"));
 mbbTab.addEventListener("click", () => handleLeagueChange("MBB"));
 cfbTeamFilter.addEventListener("change", handleCfbTeamFilterChange);
+mbbTeamFilter.addEventListener("change", handleMbbTeamFilterChange);
 percentagesViewButton.addEventListener("click", () => {
   handleViewChange("percentages");
 });
@@ -1953,6 +2064,7 @@ async function initializeLeagueData(league) {
     }
     latestTeamRows = latest.rows;
     populateCfbTeamFilter();
+    populateMbbTeamFilter(latestTeamRows);
     populateTeamDropdown(latestTeamRows);
     selectedTeam = "";
     updateViewUI();
@@ -1961,7 +2073,7 @@ async function initializeLeagueData(league) {
       loadCurrentView();
       return;
     }
-    metrics = latest.rows.filter(cfbTeamMatchesFilter);
+    metrics = latest.rows.filter(teamMatchesFilter);
     renderTable();
     statusEl.textContent =
       `Loaded ${metrics.length} ${league} teams for ${formatSeasonLabel(latestSeason, league)}.`;
