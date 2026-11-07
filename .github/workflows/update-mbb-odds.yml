@@ -1,0 +1,58 @@
+name: Update Men's Basketball Odds
+
+on:
+  schedule:
+    - cron: "30 10 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: generated-site-data
+  cancel-in-progress: false
+
+jobs:
+  update-mbb-odds:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check Odds API secret
+        id: odds-key
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          if [ -z "$ODDS_API_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Add the ODDS_API_KEY Actions secret to enable basketball odds updates."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.odds-key.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v6
+        if: steps.odds-key.outputs.configured == 'true'
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        if: steps.odds-key.outputs.configured == 'true'
+        run: |
+          pip install polars requests
+          pip install --pre sportsdataverse
+
+      - name: Refresh basketball odds and metrics
+        if: steps.odds-key.outputs.configured == 'true'
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python mbb_odds.py
+
+      - name: Commit and push updated data
+        if: steps.odds-key.outputs.configured == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add static/data/mbb
+          git diff --cached --quiet || git commit -m "Update men's basketball odds [automated]"
+          git push

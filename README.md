@@ -51,6 +51,32 @@ active season; historical season rows do not have a current rank.
 In CFB Betting History, two-word team names wrap onto separate lines, and the
 Team column is sized to the wider word.
 
+## Men's college basketball
+
+The site also has a men's NCAA Division I basketball tab. SportsDataverse
+schedule data provides final scores beginning with the 2024-25 season. The
+included teams are members of the ACC, Big Ten, Big 12, SEC, or Atlantic 10,
+plus teams on Dayton's 2026-27 schedule.
+
+Basketball history includes Win, Over, and Cover ATS records and percentages,
+plus average points for and against. Historical spreads and totals, along with
+upcoming moneyline, spread, and total odds, come from DraftKings through
+[The Odds API](https://the-odds-api.com/). Configure a paid API key as the
+GitHub Actions repository secret `ODDS_API_KEY`; do not commit it or paste it
+into chat. The **Update Men's Basketball Odds** workflow runs daily and can
+also be started manually. It fetches at most 10 historical snapshot times per
+run to bound credit usage while it backfills the included seasons. Historical
+requests use two markets (spreads and totals); The Odds API charges historical
+odds by market and region, so review your plan and credit balance before
+enabling the secret. At the documented US-region rates, a full 10-snapshot
+backfill run can use about 203 credits (200 historical plus 3 upcoming); after
+the backfill, the daily upcoming refresh uses about 3 credits. Until the secret
+is configured, the workflow reports a warning and skips updates.
+
+The score exporter also runs with the daily data workflow. Basketball JSON is
+published under `static/data/mbb/`; each generated JSON file is checked against
+a 90 MiB cap, below GitHub's 100 MB per-file limit.
+
 CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
 `cfb_data.py` refreshes the history and next-game matchups. The hourly
 **Update CFB Betting Lines** workflow fetches current matchup odds from ESPN's

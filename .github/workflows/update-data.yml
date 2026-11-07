@@ -33,6 +33,9 @@ jobs:
       - name: Generate CFB data
         run: python cfb_data.py
 
+      - name: Generate men's college basketball data
+        run: python mbb_data.py
+
       - name: Commit and push updated data
         run: |
           git config user.name "github-actions[bot]"
