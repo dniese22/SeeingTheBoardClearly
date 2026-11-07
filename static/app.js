@@ -260,6 +260,12 @@ function getMetricKeys(rows) {
   });
 }
 
+function mbbHasActualTeamTotals() {
+  return currentLeague === "MBB" && metrics.some(
+    (row) => row.away_actual_team_total || row.home_actual_team_total
+  );
+}
+
 function getTableColumns() {
   const columns = [];
 
@@ -286,6 +292,8 @@ function getTableColumns() {
   }
 
   if (currentView === "futures") {
+    const mbbHasActualTotals = mbbHasActualTeamTotals();
+    const showTeamTotals = currentLeague === "NFL" || mbbHasActualTotals;
     columns.push({ key: "matchup", label: "Matchup", type: "matchup" });
     columns.push(
       { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
@@ -294,19 +302,19 @@ function getTableColumns() {
       {
         key: "implied_vs_average",
         label:
-          currentLeague === "NFL" || currentLeague === "MBB"
+          showTeamTotals
             ? "Average vs. Team Total"
             : "Average vs. Implied TT",
         type: "implied-vs-average",
       },
       {
-        key: currentLeague === "NFL" || currentLeague === "MBB" ? "team_score_totals" : "implied_team_totals",
+        key: showTeamTotals ? "team_score_totals" : "implied_team_totals",
         label:
-          currentLeague === "NFL" || currentLeague === "MBB"
-            ? "Team Totals"
+          showTeamTotals
+            ? (mbbHasActualTotals ? "Team Totals (implied *)" : "Team Totals")
             : "Implied Team Totals",
         type:
-          currentLeague === "NFL" || currentLeague === "MBB"
+          showTeamTotals
             ? "team-score-totals"
             : "implied-team-totals",
       },
@@ -764,11 +772,24 @@ function buildFuturesMetrics(
       away_team_total: awayTeamTotal,
       home_team_total: homeTeamTotal,
     };
-    if (currentLeague === "NFL" || currentLeague === "MBB") {
+    if (currentLeague === "NFL") {
       matchup.away_implied_total =
         awayTeamTotal === null ? null : Number(awayTeamTotal);
       matchup.home_implied_total =
         homeTeamTotal === null ? null : Number(homeTeamTotal);
+    } else if (currentLeague === "MBB") {
+      matchup.away_actual_team_total = awayTeamTotal !== null;
+      matchup.home_actual_team_total = homeTeamTotal !== null;
+      if (matchup.away_actual_team_total) {
+        matchup.away_implied_total = Number(awayTeamTotal);
+      }
+      if (matchup.home_actual_team_total) {
+        matchup.home_implied_total = Number(homeTeamTotal);
+      }
+      matchup.away_team_total = matchup.away_implied_total === null
+        ? null : `${matchup.away_implied_total.toFixed(1)}${matchup.away_actual_team_total ? "" : "*"}`;
+      matchup.home_team_total = matchup.home_implied_total === null
+        ? null : `${matchup.home_implied_total.toFixed(1)}${matchup.home_actual_team_total ? "" : "*"}`;
     }
     matchup.away_implied_vs_average = calculateImpliedVsAverage(
       matchup.away_implied_total,
@@ -1166,7 +1187,7 @@ function renderColumnToggles(columns) {
 }
 
 function getColumnToggleLabel(column) {
-  if (column.key === "implied_vs_average" && (currentLeague === "NFL" || currentLeague === "MBB")) {
+  if (column.key === "implied_vs_average" && column.label === "Average vs. Team Total") {
     return "Avg vs. Team Total";
   }
   const compactLabels = {
@@ -1265,11 +1286,14 @@ function getDisplayValue(row, column) {
     return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
   }
   if (column.type === "implied-vs-average") {
+    const showImpliedMarker = mbbHasActualTeamTotals();
+    const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average !== null ? "*" : "";
+    const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average !== null ? "*" : "";
     return `${row.away_team} ${formatAverageDifference(
       row.away_implied_vs_average
-    )}\n${row.home_team} ${formatAverageDifference(
+    )}${awayMarker}\n${row.home_team} ${formatAverageDifference(
       row.home_implied_vs_average
-    )}`;
+    )}${homeMarker}`;
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
@@ -1789,8 +1813,11 @@ async function loadCurrentView() {
           seasonMetrics.rows
         );
         renderTable();
+        const impliedNote = mbbHasActualTeamTotals()
+          ? " * indicates an implied total and its corresponding average difference."
+          : "";
         statusEl.textContent = metrics.length
-          ? `Loaded ${metrics.length} upcoming men's college basketball games with DraftKings lines${describeWindow(lastN)}.`
+          ? `Loaded ${metrics.length} upcoming men's college basketball games with DraftKings lines${describeWindow(lastN)}.${impliedNote}`
           : "No upcoming men's college basketball games with DraftKings odds match the selected filter.";
         return;
       }

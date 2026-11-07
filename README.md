@@ -73,10 +73,12 @@ average result relative to the saved total or team spread.
 MBB Futures follows the CFB Futures calculations and columns, using upcoming
 DraftKings moneylines, spreads, and totals. Win selects the team with the higher
 historical win percentage; Cover ATS selects the higher scoring differential.
-Over shows both teams' records or their average over percentage. Team Totals
-uses actual DraftKings team-total lines; Average vs. Team Total compares them
-with scoring averages from the selected Previous Games window. Missing team
-totals or statistics are shown as dashes, not estimated from game lines.
+Over shows both teams' records or their average over percentage. When
+DraftKings team-total lines are available, MBB uses them and marks any
+fallback implied totals and corresponding average differences with an
+asterisk. Otherwise, the table shows Implied Team Totals, calculated from the
+game total and team spreads. Average differences use the selected Previous
+Games window. Missing lines or statistics are shown as dashes.
 MBB History wraps team names one word per line and sizes the Team column to
 the widest word. The Risk Scale and Higher Than filter apply to Win, Over, and
 Cover ATS percentages in History and follows the same Futures filtering and
