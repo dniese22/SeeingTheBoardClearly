@@ -1423,7 +1423,7 @@ function getDisplayValue(row, column) {
     }
     if (column.key === "ats_pct") {
       return `${displayValue} ${formatAverageDifference(
-        getMetricValue(row, "ats_line_diff")
+        getMetricValue(row, currentLeague === "MBB" ? "ats_line_diff" : "point_diff")
       )}`;
     }
     return displayValue;
