@@ -67,9 +67,7 @@ async function loadMbbFutures(futures, version, view, league) {
 }
 
 function mbbHasActualTeamTotals() {
-  return currentLeague === "MBB" && metrics.some(
-    (row) => row.away_actual_team_total || row.home_actual_team_total
-  );
+  return currentLeague === "MBB" && hasActualTeamTotals();
 }
 
 function mbbGameMatchesFilter(game) {

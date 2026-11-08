@@ -42,7 +42,7 @@ scoring differential and shows that team's scoring difference. A dash means
 ESPN has not published a line for that matchup. The FastAPI app also fetches
 lines when it starts.
 
-For NFL, CFB, and MBB Futures, **Avg For vs Opp Avg Allowed** shows each
+For NFL, CFB, and MBB Futures, **Avg Scored vs Opp Avg Allowed** shows each
 team's average points scored minus its opponent's average points allowed,
 using the selected Previous Games window. Either team's result is shown as a
 dash if one of its two averages is unavailable.
@@ -149,7 +149,20 @@ CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
 **Update CFB Betting Lines** workflow fetches current matchup odds from ESPN's
 public summary endpoint and publishes `static/cfbBettingLines.csv`. The CFB
 odds feed is undocumented and may change or omit lines for some games; a
-matchup without odds remains in Futures with blank line values. JSON exporters
+matchup without odds remains in Futures with blank line values. The workflow
+also uses the `ODDS_API_KEY` Actions secret to request DraftKings team totals
+from The Odds API. It matches upcoming events to the CFB schedule and requests
+up to three games per UTC day, prioritizing games not yet checked, then kickoff
+time. The free event list does not consume credits; the team-total requests
+cost up to 93 credits in a 31-day month. Together with the documented MBB
+maximum, scheduled usage can reach approximately 434 credits per month;
+manual runs and other uses of the same key can consume additional credits.
+Attempts are persisted even on failure, and previously captured lines are
+retained for matched upcoming games until refreshed; they can be stale.
+DraftKings market availability and account access are not guaranteed. If the
+team-total refresh fails, the workflow reports the failure while preserving
+the prior team-total file and publishing the ESPN lines.
+JSON exporters
 stop with an error before writing any file larger than 90 MiB, below GitHub's
 100 MB per-file limit.
 
@@ -161,10 +174,14 @@ not included in Risk Scale coloring or the Higher Than filter.
 The final Betting History column, Overall Record of Opponents, sums the
 full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
-Betting Futures also shows implied team totals in away/home order, calculated
-from the game total and each team's signed spread: `(game total - team spread) / 2`.
-Its Average vs. Implied TT column shows each team's historical average points
-scored minus its implied total, with one team per line.
+CFB Betting Futures uses available DraftKings team totals and otherwise falls
+back independently for each team to an implied total, calculated from the game
+total and signed spread: `(game total - team spread) / 2`. When actual and
+implied totals are shown together, an asterisk marks each implied total and
+its corresponding average difference; if no actual totals are available, the
+table shows Implied Team Totals instead. The average comparison subtracts each
+team's displayed total from its historical average points scored. Missing
+actual lines and missing inputs for an implied total show a dash.
 The visible-column controls use compact labels such as `Avg Points F/A`,
 `Avg vs. Imp TT`, and `Imp TT`.
 Table cells show no more than three lines of content. On narrow screens, the

@@ -34,10 +34,29 @@ jobs:
           python cfb_data.py --futures-only
           python cfb_betting_lines.py
 
+      - name: Refresh CFB DraftKings team totals
+        id: team-totals
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python cfb_team_totals.py
+
       - name: Publish updated CFB lines
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add static/data/cfb/futures.json static/cfbBettingLines.csv
+          if [ -f static/data/cfb/team-total-state.json ]; then
+            git add static/data/cfb/team-total-state.json
+          fi
+          if [ "${{ steps.team-totals.outcome }}" = "success" ]; then
+            git add static/data/cfb/team-totals.json
+          fi
           git diff --cached --quiet || git commit -m "Update CFB betting lines [automated]"
           git push
+
+      - name: Report team totals failure
+        if: steps.team-totals.outcome == 'failure'
+        run: |
+          echo "::error::CFB team totals could not be refreshed; saved totals and implied fallbacks remain in use."
+          exit 1

@@ -192,7 +192,7 @@ function getDisplayValue(row, column) {
     return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
   }
   if (column.type === "implied-vs-average") {
-    const showImpliedMarker = mbbHasActualTeamTotals();
+    const showImpliedMarker = hasActualTeamTotals();
     const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average !== null ? "*" : "";
     const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average !== null ? "*" : "";
     return `${row.away_team} ${formatAverageDifference(
@@ -458,6 +458,10 @@ function renderTable() {
   table.classList.toggle(
     "cfb-history",
     currentLeague === "CFB" && currentView !== "futures"
+  );
+  table.classList.toggle(
+    "cfb-futures",
+    currentLeague === "CFB" && currentView === "futures"
   );
   table.classList.toggle(
     "mbb-history",

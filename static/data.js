@@ -214,11 +214,18 @@ function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
   return average - impliedTotal;
 }
 
+function hasActualTeamTotals() {
+  return ["MBB", "CFB"].includes(currentLeague) && metrics.some(
+    (row) => row.away_actual_team_total || row.home_actual_team_total
+  );
+}
+
 function buildFuturesMetrics(
   games,
   seasonRows,
   bettingLines = new Map(),
-  sportsGameOddsTeamTotals = new Map()
+  sportsGameOddsTeamTotals = new Map(),
+  cfbTeamTotals = new Map()
 ) {
   const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
   const teamStatsById = new Map(
@@ -271,8 +278,15 @@ function buildFuturesMetrics(
     const teamTotals = sportsGameOddsTeamTotals.get(
       `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
     );
-    const awayTeamTotal = formatBettingLine(currentLeague === "MBB" ? game.away_team_total : teamTotals?.awayTotal);
-    const homeTeamTotal = formatBettingLine(currentLeague === "MBB" ? game.home_team_total : teamTotals?.homeTotal);
+    const cfbTotals = game.event_id ? cfbTeamTotals.get(String(game.event_id)) : null;
+    const awayTeamTotal = formatBettingLine(
+      currentLeague === "MBB" ? game.away_team_total :
+        currentLeague === "CFB" ? cfbTotals?.away_team_total : teamTotals?.awayTotal
+    );
+    const homeTeamTotal = formatBettingLine(
+      currentLeague === "MBB" ? game.home_team_total :
+        currentLeague === "CFB" ? cfbTotals?.home_team_total : teamTotals?.homeTotal
+    );
     const matchup = {
       matchup: `${awayTeam} @ ${homeTeam}`,
       away_team: awayTeam,
@@ -298,7 +312,7 @@ function buildFuturesMetrics(
         awayTeamTotal === null ? null : Number(awayTeamTotal);
       matchup.home_implied_total =
         homeTeamTotal === null ? null : Number(homeTeamTotal);
-    } else if (currentLeague === "MBB") {
+    } else if (currentLeague === "MBB" || currentLeague === "CFB") {
       matchup.away_actual_team_total = awayTeamTotal !== null;
       matchup.home_actual_team_total = homeTeamTotal !== null;
       if (matchup.away_actual_team_total) {

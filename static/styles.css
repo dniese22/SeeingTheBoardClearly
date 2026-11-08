@@ -382,6 +382,7 @@ h1 {
 }
 
 #metricsTable.mbb-history [data-column-key="team_name"] .cell-content,
+#metricsTable.cfb-futures td[data-column-key="team_score_totals"] .cell-content,
 #metricsTable.mbb-futures td .cell-content {
   display: block;
   overflow: visible;
@@ -398,6 +399,7 @@ h1 {
 }
 
 #metricsTable [data-column-key="implied_vs_average"] .cell-content,
+#metricsTable.cfb-futures [data-column-key="team_score_totals"] .cell-content,
 #metricsTable [data-column-key="avg_for_vs_opp_against"] .cell-content {
   white-space: pre-line;
 }

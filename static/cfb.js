@@ -1,5 +1,19 @@
 const POWER_FOUR_CONFERENCES = ["ACC", "BIG TEN", "BIG 12", "SEC"];
 
+async function fetchCfbTeamTotals() {
+  const data = await fetchJSON("./data/cfb/team-totals.json", { cache: "no-store" });
+  if (data.source !== "The Odds API" || data.bookmaker !== "DraftKings" ||
+      !Array.isArray(data.games) ||
+      data.games.some((game) => !game || typeof game.event_id !== "string" ||
+        [game.away_team_total, game.home_team_total].some(
+          (total) => total !== null && (typeof total !== "number" || !Number.isFinite(total))
+        )) ||
+      new Set(data.games.map((game) => game.event_id)).size !== data.games.length) {
+    throw new Error("CFB DraftKings team totals data is invalid.");
+  }
+  return new Map(data.games.map((game) => [game.event_id, game]));
+}
+
 function cfbTeamMatchesFilter(row) {
   if (currentLeague !== "CFB" || cfbTeamFilterValue === "all") {
     return currentLeague !== "CFB" ||
