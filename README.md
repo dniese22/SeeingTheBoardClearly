@@ -5,6 +5,12 @@ NFL Betting History is maintained from the 2016 season onward, and CFB
 Betting History from the 2023 season onward. Seasonal data pulls and exports
 use those cutoffs.
 
+The static frontend keeps shared state and event handlers in `static/app.js`,
+shared data loading and table rendering in `static/data.js` and
+`static/table.js`, and league-specific helpers in `static/nfl.js`,
+`static/cfb.js`, and `static/mbb.js`. These scripts share page state and must
+load before `app.js`, as ordered in `static/index.html`.
+
 ## NFL odds export
 
 GitHub Actions runs hourly at the top of each UTC hour to fetch public NFL

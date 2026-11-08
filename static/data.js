@@ -1,0 +1,405 @@
+// ------------------------------
+// API calls
+// ------------------------------
+
+async function fetchJSON(url, options = {}) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    throw new Error(
+      `HTTP ${response.status} - ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
+// ------------------------------
+// Static data calls (no backend)
+// ------------------------------
+
+function leagueDataPath(league = currentLeague) {
+  if (league === "CFB") {
+    return "/data/cfb";
+  }
+  return league === "MBB" ? "/data/mbb" : "/data";
+}
+
+async function fetchSeasons(league = currentLeague) {
+  const data = await fetchJSON(`${leagueDataPath(league)}/seasons.json`);
+  return data;
+}
+
+async function fetchMetrics(season, lastN, league = currentLeague) {
+  const key = `${league}:${season ?? "all"}:${lastN ?? "full"}`;
+  if (seasonMetricsCache.has(key)) {
+    return seasonMetricsCache.get(key);
+  }
+  const seasonPath = season ?? "all";
+  const lastNPath = lastN ?? "full";
+  const url = `${leagueDataPath(league)}/${seasonPath}/${lastNPath}.json`;
+  let data = await fetchJSON(url, { cache: "no-store" });
+  if (league === "MBB" && Array.isArray(data.parts)) {
+    if (
+      !Number.isInteger(data.rowCount) || data.rowCount < 0 ||
+      data.parts.some((part) => typeof part !== "string" ||
+        !new RegExp(`^${lastNPath}\\.part[0-9]{3,}\\.json$`).test(part)) ||
+      new Set(data.parts).size !== data.parts.length
+    ) {
+      throw new Error("Invalid MBB metrics manifest.");
+    }
+    const parts = await Promise.all(
+      data.parts.map((part) =>
+        fetchJSON(`${leagueDataPath(league)}/${seasonPath}/${part}`, { cache: "no-store" })
+      )
+    );
+    if (parts.some((part) => !Array.isArray(part))) {
+      throw new Error("Invalid MBB metrics part.");
+    }
+    const rows = parts.flat();
+    if (rows.length !== data.rowCount) {
+      throw new Error("MBB metrics parts do not match the manifest row count.");
+    }
+    data = { maxGames: data.maxGames, rows };
+  }
+  seasonMetricsCache.set(key, data);
+  return data;
+}
+
+async function fetchFutures(league = currentLeague) {
+  return fetchJSON(`${leagueDataPath(league)}/futures.json`, { cache: "no-store" });
+}
+
+async function fetchBettingLines(league = currentLeague) {
+  const filename = league === "CFB" ? "cfbBettingLines.csv" : "nflBettingLines.csv";
+  const response = await fetch(`./${filename}`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`${league} betting lines CSV: HTTP ${response.status}`);
+  }
+  const csv = await response.text();
+  const records = parseCSV(csv);
+  const lines = new Map();
+  records
+    .filter((row) => row.away_team && row.home_team)
+    .forEach((row) => {
+      if (row.event_id) {
+        lines.set(String(row.event_id), row);
+      }
+      lines.set(
+        `${canonicalTeamCode(row.away_team)}@${canonicalTeamCode(row.home_team)}`,
+        row
+      );
+    });
+  return lines;
+}
+
+function parseCSV(csv) {
+  const records = [];
+  let record = [];
+  let field = "";
+  let quoted = false;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const character = csv[index];
+    if (quoted) {
+      if (character === '"' && csv[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      record.push(field);
+      field = "";
+    } else if (character === "\n") {
+      record.push(field.replace(/\r$/, ""));
+      if (record.some((value) => value !== "")) {
+        records.push(record);
+      }
+      record = [];
+      field = "";
+    } else {
+      field += character;
+    }
+  }
+  if (field !== "" || record.length > 0) {
+    record.push(field.replace(/\r$/, ""));
+    records.push(record);
+  }
+
+  if (records.length === 0) {
+    return [];
+  }
+  const headers = records[0];
+  return records.slice(1).map((values) =>
+    Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""]))
+  );
+}
+
+function canonicalTeamCode(value) {
+  const abbreviation = String(value ?? "").trim().toUpperCase();
+  if (abbreviation === "LA" || abbreviation === "LAR") {
+    return "LAR";
+  }
+  if (abbreviation === "JAC" || abbreviation === "JAX") {
+    return "JAC";
+  }
+  if (abbreviation === "WAS" || abbreviation === "WSH") {
+    return "WAS";
+  }
+  return abbreviation;
+}
+
+function formatBettingLine(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  return String(value);
+}
+
+function calculateImpliedTeamTotal(totalLine, teamSpread) {
+  const total = Number(totalLine);
+  const spread = Number(teamSpread);
+  if (
+    totalLine === null ||
+    totalLine === undefined ||
+    totalLine === "" ||
+    teamSpread === null ||
+    teamSpread === undefined ||
+    teamSpread === "" ||
+    !Number.isFinite(total) ||
+    !Number.isFinite(spread)
+  ) {
+    return null;
+  }
+  return (total - spread) / 2;
+}
+
+function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
+  const average = Number(averagePointsFor);
+  if (
+    impliedTotal === null ||
+    impliedTotal === undefined ||
+    averagePointsFor === null ||
+    averagePointsFor === undefined ||
+    averagePointsFor === "" ||
+    !Number.isFinite(impliedTotal) ||
+    !Number.isFinite(average)
+  ) {
+    return null;
+  }
+  return average - impliedTotal;
+}
+
+function buildFuturesMetrics(
+  games,
+  seasonRows,
+  bettingLines = new Map(),
+  sportsGameOddsTeamTotals = new Map()
+) {
+  const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
+  const teamStatsById = new Map(
+    seasonRows.filter((row) => row.team_id != null).map((row) => [String(row.team_id), row])
+  );
+  const metricKeys = currentLeague === "MBB"
+    ? ["win_pct", "over_pct", "ats_pct"]
+    : getMetricKeys(seasonRows).filter(
+        (key) => key !== "conference" && key !== "ap_rank"
+      );
+
+  function leadingTeam(awayTeam, homeTeam, awayValue, homeValue) {
+    const awayPercentage = Number(awayValue);
+    const homePercentage = Number(homeValue);
+    if (
+      !Number.isFinite(awayPercentage) ||
+      !Number.isFinite(homePercentage) ||
+      awayPercentage === homePercentage
+    ) {
+      return null;
+    }
+
+    return awayPercentage > homePercentage
+      ? { team: awayTeam, percentage: awayPercentage }
+      : { team: homeTeam, percentage: homePercentage };
+  }
+
+  return games.map((game) => {
+    const awayTeam = game.away_team;
+    const homeTeam = game.home_team;
+    const awayStats = (currentLeague === "MBB" && game.away_team_id != null
+      ? teamStatsById.get(String(game.away_team_id))
+      : null) ?? teamStats.get(awayTeam);
+    const homeStats = (currentLeague === "MBB" && game.home_team_id != null
+      ? teamStatsById.get(String(game.home_team_id))
+      : null) ?? teamStats.get(homeTeam);
+    const bettingLine =
+      currentLeague === "MBB"
+        ? {
+            away_moneyline_open: game.away_moneyline,
+            home_moneyline_open: game.home_moneyline,
+            away_spread_close_line: game.away_spread,
+            home_spread_close_line: game.home_spread,
+            total_line: game.total_line,
+          }
+        : (game.event_id && bettingLines.get(String(game.event_id))) ??
+          bettingLines.get(
+            `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
+          );
+    const teamTotals = sportsGameOddsTeamTotals.get(
+      `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
+    );
+    const awayTeamTotal = formatBettingLine(currentLeague === "MBB" ? game.away_team_total : teamTotals?.awayTotal);
+    const homeTeamTotal = formatBettingLine(currentLeague === "MBB" ? game.home_team_total : teamTotals?.homeTotal);
+    const matchup = {
+      matchup: `${awayTeam} @ ${homeTeam}`,
+      away_team: awayTeam,
+      home_team: homeTeam,
+      away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
+      home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),
+      away_spread: formatBettingLine(bettingLine?.away_spread_close_line),
+      home_spread: formatBettingLine(bettingLine?.home_spread_close_line),
+      total_line: formatBettingLine(bettingLine?.total_line),
+      away_implied_total: calculateImpliedTeamTotal(
+        bettingLine?.total_line,
+        bettingLine?.away_spread_close_line
+      ),
+      home_implied_total: calculateImpliedTeamTotal(
+        bettingLine?.total_line,
+        bettingLine?.home_spread_close_line
+      ),
+      away_team_total: awayTeamTotal,
+      home_team_total: homeTeamTotal,
+    };
+    if (currentLeague === "NFL") {
+      matchup.away_implied_total =
+        awayTeamTotal === null ? null : Number(awayTeamTotal);
+      matchup.home_implied_total =
+        homeTeamTotal === null ? null : Number(homeTeamTotal);
+    } else if (currentLeague === "MBB") {
+      matchup.away_actual_team_total = awayTeamTotal !== null;
+      matchup.home_actual_team_total = homeTeamTotal !== null;
+      if (matchup.away_actual_team_total) {
+        matchup.away_implied_total = Number(awayTeamTotal);
+      }
+      if (matchup.home_actual_team_total) {
+        matchup.home_implied_total = Number(homeTeamTotal);
+      }
+      matchup.away_team_total = matchup.away_implied_total === null
+        ? null : `${matchup.away_implied_total.toFixed(1)}${matchup.away_actual_team_total ? "" : "*"}`;
+      matchup.home_team_total = matchup.home_implied_total === null
+        ? null : `${matchup.home_implied_total.toFixed(1)}${matchup.home_actual_team_total ? "" : "*"}`;
+    }
+    matchup.away_implied_vs_average = calculateImpliedVsAverage(
+      matchup.away_implied_total,
+      awayStats?.avg_points_for
+    );
+    matchup.home_implied_vs_average = calculateImpliedVsAverage(
+      matchup.home_implied_total,
+      homeStats?.avg_points_for
+    );
+
+    metricKeys.forEach((key) => {
+      const awayValue = awayStats?.[key];
+      const homeValue = homeStats?.[key];
+      const bothValuesAvailable =
+        awayValue !== null &&
+        awayValue !== undefined &&
+        homeValue !== null &&
+        homeValue !== undefined &&
+        Number.isFinite(Number(awayValue)) &&
+        Number.isFinite(Number(homeValue));
+
+      if (key === "win_pct" || key === "ats_pct") {
+        const leader = bothValuesAvailable
+          ? leadingTeam(awayTeam, homeTeam, awayValue, homeValue)
+          : null;
+        const recommendationKey =
+          key === "win_pct" ? "winning_team" : "covering_team";
+        matchup[recommendationKey] = leader?.team ?? null;
+        if (key === "win_pct") {
+          matchup.winning_team_tie =
+            bothValuesAvailable &&
+            Number(awayValue) === Number(homeValue);
+          matchup[key] = matchup.winning_team_tie
+            ? Number(awayValue)
+            : leader?.percentage ?? null;
+        } else {
+          matchup[key] = leader?.percentage ?? null;
+        }
+        return;
+      }
+
+      matchup[key] = bothValuesAvailable
+        ? (Number(awayValue) + Number(homeValue)) / 2
+        : null;
+    });
+
+    matchup.over_away_wins = awayStats?.over_wins ?? null;
+    matchup.over_away_losses = awayStats?.over_losses ?? null;
+    matchup.over_home_wins = homeStats?.over_wins ?? null;
+    matchup.over_home_losses = homeStats?.over_losses ?? null;
+    if (currentLeague === "MBB") {
+      matchup.over_away_pushes = awayStats?.over_pushes ?? null;
+      matchup.over_home_pushes = homeStats?.over_pushes ?? null;
+    }
+    const awayOverLineDiff = awayStats?.over_line_diff;
+    const homeOverLineDiff = homeStats?.over_line_diff;
+    matchup.over_line_diff =
+      awayOverLineDiff !== null &&
+      awayOverLineDiff !== undefined &&
+      homeOverLineDiff !== null &&
+      homeOverLineDiff !== undefined &&
+      Number.isFinite(Number(awayOverLineDiff)) &&
+      Number.isFinite(Number(homeOverLineDiff))
+        ? (Number(awayStats.over_line_diff) +
+            Number(homeStats.over_line_diff)) /
+          2
+        : null;
+    matchup.away_point_diff = awayStats?.point_diff ?? null;
+    matchup.home_point_diff = homeStats?.point_diff ?? null;
+    matchup.covering_team_tie =
+      awayStats?.point_diff !== null &&
+      awayStats?.point_diff !== undefined &&
+      homeStats?.point_diff !== null &&
+      homeStats?.point_diff !== undefined &&
+      Number.isFinite(Number(awayStats.point_diff)) &&
+      Number.isFinite(Number(homeStats.point_diff)) &&
+      Number(awayStats.point_diff) === Number(homeStats.point_diff);
+    const pointDifferentialLeader =
+      awayStats?.point_diff !== null &&
+      awayStats?.point_diff !== undefined &&
+      homeStats?.point_diff !== null &&
+      homeStats?.point_diff !== undefined
+        ? leadingTeam(
+            awayTeam,
+            homeTeam,
+            awayStats.point_diff,
+            homeStats.point_diff
+          )
+        : null;
+    matchup.covering_team = pointDifferentialLeader?.team ?? null;
+    const selectedAtsPercentage = pointDifferentialLeader
+      ? pointDifferentialLeader.team === awayTeam
+        ? awayStats.ats_pct
+        : homeStats.ats_pct
+      : matchup.covering_team_tie &&
+          awayStats?.ats_pct !== null &&
+          awayStats?.ats_pct !== undefined &&
+          homeStats?.ats_pct !== null &&
+          homeStats?.ats_pct !== undefined &&
+          Number.isFinite(Number(awayStats?.ats_pct)) &&
+          Number.isFinite(Number(homeStats?.ats_pct))
+        ? (Number(awayStats.ats_pct) + Number(homeStats.ats_pct)) / 2
+        : null;
+    matchup.ats_pct =
+      selectedAtsPercentage !== null &&
+      selectedAtsPercentage !== undefined &&
+      Number.isFinite(Number(selectedAtsPercentage))
+        ? Number(selectedAtsPercentage)
+        : null;
+
+    return matchup;
+  });
+}

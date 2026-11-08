@@ -1,0 +1,673 @@
+// ------------------------------
+// Column visibility controls
+// ------------------------------
+
+function styleColumnControls() {
+  if (!columnToggles) {
+    return;
+  }
+  Object.assign(columnToggles.style, {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "8px",
+    marginTop: "10px",
+  });
+  if (showAllColumnsButton) {
+    Object.assign(showAllColumnsButton.style, {
+      cursor: "pointer",
+      padding: "6px 10px",
+      borderRadius: "8px",
+      border: "1px solid rgba(255,255,255,0.2)",
+      background: "rgba(255,255,255,0.08)",
+      color: "inherit",
+      fontSize: "12px",
+      fontWeight: "600",
+    });
+  }
+}
+
+function renderColumnToggles(columns) {
+  if (!columnToggles) {
+    return;
+  }
+  columnToggles.replaceChildren();
+  columns.forEach((column) => {
+    // Keep the identifying column visible and non-toggleable.
+    if (
+      column.type === "team" ||
+      column.type === "matchup" ||
+      column.key === "team_name"
+    ) {
+      return;
+    }
+
+    // Excluded fields are never offered as toggles.
+    const derivedDisplayColumn =
+      column.type === "implied-vs-average" ||
+      column.type === "implied-team-totals";
+    if (isExcludedMetricKey(column.key) && !derivedDisplayColumn) {
+      return;
+    }
+
+    // New columns default to visible.
+    if (!columnVisibility.has(column.key)) {
+      columnVisibility.set(column.key, true);
+    }
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    const text = document.createElement("span");
+    checkbox.type = "checkbox";
+    checkbox.checked = columnVisibility.get(column.key);
+    checkbox.dataset.columnKey = column.key;
+    text.textContent = getColumnToggleLabel(column);
+    Object.assign(label.style, {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "6px",
+      padding: "6px 9px",
+      borderRadius: "8px",
+      border: "1px solid rgba(255,255,255,0.16)",
+      background: "rgba(255,255,255,0.04)",
+      cursor: "pointer",
+      fontSize: "12px",
+      userSelect: "none",
+    });
+    checkbox.style.cursor = "pointer";
+    checkbox.addEventListener("change", () => {
+      columnVisibility.set(column.key, checkbox.checked);
+      applyColumnVisibility();
+    });
+    label.appendChild(checkbox);
+    label.appendChild(text);
+    columnToggles.appendChild(label);
+  });
+  styleColumnControls();
+}
+
+function getColumnToggleLabel(column) {
+  if (column.key === "implied_vs_average" && column.label === "Average vs. Team Total") {
+    return "Avg vs. Team Total";
+  }
+  const compactLabels = {
+    avg_points_for_against: "Avg Points F/A",
+    implied_vs_average: "Avg vs. Imp TT",
+    implied_team_totals: "Imp TT",
+  };
+  return compactLabels[column.key] ?? column.label;
+}
+
+function applyColumnVisibility() {
+  const columns = getTableColumns();
+  columns.forEach((column, index) => {
+
+    // Team always remains visible.
+    const visible =
+      column.type === "team" ||
+      column.type === "matchup" ||
+      columnVisibility.get(column.key) !== false;
+    const header = headerRow.children[index];
+    if (header) {
+      header.hidden = !visible;
+    }
+    Array.from(tbody.querySelectorAll("tr")).forEach((row) => {
+      const cell = row.children[index];
+      if (cell) {
+        cell.hidden = !visible;
+      }
+    });
+  });
+}
+
+function showAllColumns() {
+  getTableColumns().forEach((column) => {
+    columnVisibility.set(column.key, true);
+  });
+  renderTable();
+}
+
+function handleMetricDisplayModeChange(mode) {
+  if (metricDisplayMode === mode) {
+    return;
+  }
+  metricDisplayMode = mode;
+  updateViewUI();
+  renderTable();
+}
+
+// ------------------------------
+// Table rendering
+// ------------------------------
+
+function setCellContent(cell, text) {
+  let content = cell.querySelector(".cell-content");
+  if (!content) {
+    content = document.createElement("span");
+    content.className = "cell-content";
+    cell.replaceChildren(content);
+  }
+  content.textContent = text;
+}
+
+function createCell(text, className = "") {
+  const cell = document.createElement("td");
+  if (className) {
+    cell.className = className;
+  }
+  setCellContent(cell, text);
+  return cell;
+}
+
+function getDisplayValue(row, column) {
+  if (column.type === "season") {
+    return row.season === null || row.season === undefined
+      ? "—"
+      : formatSeasonLabel(row.season);
+  }
+  if (column.type === "matchup") {
+    if (currentLeague === "MBB") {
+      const away = String(row.away_team ?? "—");
+      const home = String(row.home_team ?? "—");
+      return narrowTableViewport.matches
+        ? `${wrapTeamWords(away)}\n@\n${wrapTeamWords(home)}`
+        : `${away}\n@\n${home}`;
+    }
+    const matchup = String(row.matchup ?? "—");
+    return narrowTableViewport.matches
+      ? matchup.replace(" @ ", "\n@\n")
+      : matchup;
+  }
+  if (column.type === "team-score-totals") {
+    return `${row.away_team} ${row.away_team_total ?? "—"}\n${row.home_team} ${row.home_team_total ?? "—"}`;
+  }
+  if (column.type === "implied-team-totals") {
+    if (
+      row.away_implied_total === null ||
+      row.away_implied_total === undefined ||
+      row.home_implied_total === null ||
+      row.home_implied_total === undefined
+    ) {
+      return "—";
+    }
+    return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
+  }
+  if (column.type === "implied-vs-average") {
+    const showImpliedMarker = mbbHasActualTeamTotals();
+    const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average !== null ? "*" : "";
+    const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average !== null ? "*" : "";
+    return `${row.away_team} ${formatAverageDifference(
+      row.away_implied_vs_average
+    )}${awayMarker}\n${row.home_team} ${formatAverageDifference(
+      row.home_implied_vs_average
+    )}${homeMarker}`;
+  }
+  if (column.type === "team-pick") {
+    const team = row[column.teamKey];
+    if (
+      currentView === "futures" &&
+      column.teamKey === "winning_team" &&
+      row.winning_team_tie
+    ) {
+      return `${row.away_team} (${row.away_moneyline ?? "—"}) | ${row.home_team} (${row.home_moneyline ?? "—"})`;
+    }
+    if (
+      currentView === "futures" &&
+      column.teamKey === "covering_team" &&
+      row.covering_team_tie
+    ) {
+      const spreadValue =
+        row.away_spread !== null &&
+        row.away_spread !== undefined &&
+        row.away_spread !== "" &&
+        Number.isFinite(Number(row.away_spread))
+          ? row.away_spread
+          : row.home_spread;
+      const spread = Number(spreadValue);
+      const absoluteSpread =
+        spreadValue !== null &&
+        spreadValue !== undefined &&
+        spreadValue !== "" &&
+        Number.isFinite(spread)
+          ? String(Math.abs(spread))
+          : "—";
+      return `TIE (${absoluteSpread}) ${formatAverageDifference(
+        row.away_point_diff
+      )}`;
+    }
+    if (!team) {
+      return "—";
+    }
+    if (currentView !== "futures") {
+      return String(team);
+    }
+    const isAwayTeam = team === row.matchup.split(" @ ")[0];
+    let line =
+      column.teamKey === "winning_team"
+        ? isAwayTeam
+          ? row.away_moneyline
+          : row.home_moneyline
+        : isAwayTeam
+          ? row.away_spread
+          : row.home_spread;
+    if (currentLeague === "MBB" && column.teamKey === "covering_team" &&
+        line !== null && line !== undefined && line !== "" && Number(line) > 0) {
+      line = `+${Number(line)}`;
+    }
+    const pointDiff =
+      isAwayTeam ? row.away_point_diff : row.home_point_diff;
+    const pointDiffDisplay =
+      column.key === "ats_pct"
+        ? ` ${formatAverageDifference(pointDiff)}`
+        : "";
+    return `${team} (${line ?? "—"})${pointDiffDisplay}`;
+  }
+  if (column.type === "team") {
+    const teamName = getTeamName(row);
+    if (currentLeague === "MBB" && currentView !== "futures") {
+      return wrapTeamWords(teamName);
+    }
+    if (currentLeague === "CFB" && currentView !== "futures") {
+      const words = teamName.trim().split(/\s+/);
+      if (words.length === 2) {
+        return words.join("\n");
+      }
+    }
+    return teamName;
+  }
+  if (column.key === "avg_points_for_against") {
+    const pointsFor = getMetricValue(row, "avg_points_for");
+    const pointsAgainst = getMetricValue(row, "avg_points_against");
+    if (
+      pointsFor === null ||
+      pointsFor === undefined ||
+      pointsAgainst === null ||
+      pointsAgainst === undefined ||
+      !Number.isFinite(Number(pointsFor)) ||
+      !Number.isFinite(Number(pointsAgainst))
+    ) {
+      return "—";
+    }
+    return `For: ${Number(pointsFor).toFixed(1)}\nAgainst: ${Number(pointsAgainst).toFixed(1)}`;
+  }
+  if (column.key === "scoring_rank_off_def") {
+    const offense = getMetricValue(row, "scoring_off_rank");
+    const defense = getMetricValue(row, "scoring_def_rank");
+    return `Off: ${offense ?? "—"}\nDef: ${defense ?? "—"}`;
+  }
+  if (column.key === "opponents_record") {
+    return formatRecord(row.opponent_wins, row.opponent_losses);
+  }
+  const value = getMetricValue(row, column.key);
+  if (
+    currentLeague === "MBB" &&
+    ["avg_points_for", "avg_points_against"].includes(column.key)
+  ) {
+    return value === null || value === undefined || !Number.isFinite(Number(value))
+      ? "—"
+      : Number(value).toFixed(1);
+  }
+  if (column.type === "percentage") {
+    const displayValue = metricDisplayMode === "record"
+      ? formatMetricRecord(row, column.key)
+      : formatPct(value);
+    if (currentView === "futures" && column.key === "over_pct") {
+      if (metricDisplayMode === "record") {
+        return `${displayValue}\n(${row.total_line ?? "—"})\u00a0${formatAverageDifference(row.over_line_diff)}`;
+      }
+      return `${displayValue} (${row.total_line ?? "—"}) ${formatAverageDifference(row.over_line_diff)}`;
+    }
+    if (column.key === "over_pct") {
+      return `${displayValue} ${formatAverageDifference(
+        getMetricValue(row, "over_line_diff")
+      )}`;
+    }
+    if (column.key === "ats_pct") {
+      return `${displayValue} ${formatAverageDifference(
+        getMetricValue(row, currentLeague === "MBB" ? "ats_line_diff" : "point_diff")
+      )}`;
+    }
+    return displayValue;
+  }
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+  return String(value);
+}
+
+function formatMetricRecord(row, key) {
+  const metric = key.replace(/_pct$/, "");
+  if (currentView === "futures" && metric === "over") {
+    const awayRecord = currentLeague === "MBB"
+      ? formatMbbRecord({over_wins: row.over_away_wins, over_losses: row.over_away_losses,
+          over_pushes: row.over_away_pushes}, "over")
+      : formatRecord(row.over_away_wins, row.over_away_losses);
+    const homeRecord = currentLeague === "MBB"
+      ? formatMbbRecord({over_wins: row.over_home_wins, over_losses: row.over_home_losses,
+          over_pushes: row.over_home_pushes}, "over")
+      : formatRecord(row.over_home_wins, row.over_home_losses);
+    return `${row.away_team} ${awayRecord} | ${row.home_team} ${homeRecord}`;
+  }
+  const prefix = teamLocation === "overall" ? "" : `${teamLocation}_`;
+  if (currentLeague === "MBB") {
+    return formatMbbRecord(row, metric, prefix);
+  }
+  return formatRecord(
+    row[`${prefix}${metric}_wins`],
+    row[`${prefix}${metric}_losses`]
+  );
+}
+
+function formatRecord(wins, losses) {
+  if (
+    wins === null ||
+    wins === undefined ||
+    losses === null ||
+    losses === undefined
+  ) {
+    return "—";
+  }
+  return `${wins}-${losses}`;
+}
+
+function getMetricValue(row, key) {
+  if (
+    currentView === "percentages" &&
+    teamLocation !== "overall" &&
+    [
+      "win_pct",
+      "over_pct",
+      "ats_pct",
+      "over_line_diff",
+      "point_diff",
+      "avg_points_for",
+      "avg_points_against",
+    ].concat(currentLeague === "MBB"
+      ? ["ats_line_diff", "scoring_off_rank", "scoring_def_rank"]
+      : []).includes(key)
+  ) {
+    return row[`${teamLocation}_${key}`];
+  }
+  return row[key];
+}
+
+function formatAverageDifference(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return "[—]";
+  }
+  const difference = Number(Number(value).toFixed(1));
+  const formatted = Math.abs(difference).toFixed(1);
+  return `[${difference > 0 ? "+" : difference < 0 ? "-" : ""}${formatted}]`;
+}
+
+function getWrappedLineCount(text, maxWidth, context) {
+  let lineCount = 0;
+  for (const explicitLine of String(text).split(/\r?\n/)) {
+    lineCount += 1;
+    let lineWidth = 0;
+    for (const word of explicitLine.split(/\s+/).filter(Boolean)) {
+      const spaceWidth = lineWidth > 0 ? context.measureText(" ").width : 0;
+      const wordWidth = context.measureText(word).width;
+      if (wordWidth > maxWidth) {
+        return Infinity;
+      }
+      if (lineWidth + spaceWidth + wordWidth <= maxWidth) {
+        lineWidth += spaceWidth + wordWidth;
+        continue;
+      }
+      if (lineWidth > 0) {
+        lineCount += 1;
+        lineWidth = 0;
+      }
+      lineWidth = wordWidth;
+    }
+  }
+  return lineCount;
+}
+
+function getColumnWidth(texts, context, minimumWidth) {
+  const content = texts.map(String);
+  const widestText = Math.max(
+    1,
+    ...content.map((text) => context.measureText(text.replace(/\r?\n/g, " ")).width)
+  );
+  let low = 1;
+  let high = widestText;
+  while (high - low > 1) {
+    const middle = (low + high) / 2;
+    if (content.every((text) => getWrappedLineCount(text, middle, context) <= 3)) {
+      high = middle;
+    } else {
+      low = middle;
+    }
+  }
+  return Math.max(minimumWidth, Math.ceil(high) + 24);
+}
+
+function renderTable() {
+  tbody.replaceChildren();
+  headerRow.replaceChildren();
+  const columns = getTableColumns();
+  const table = document.getElementById("metricsTable");
+  table.classList.toggle(
+    "cfb-history",
+    currentLeague === "CFB" && currentView !== "futures"
+  );
+  table.classList.toggle(
+    "mbb-history",
+    currentLeague === "MBB" && currentView !== "futures"
+  );
+  table.classList.toggle(
+    "mbb-futures",
+    currentLeague === "MBB" && currentView === "futures"
+  );
+  const displayRows = metrics.map((row) =>
+    columns.map((column) => getDisplayValue(row, column))
+  );
+  const historicalView = selectedTeam !== "";
+  const measuringCanvas = document.createElement("canvas");
+  const measuringContext = measuringCanvas.getContext("2d");
+  const headingContext = document.createElement("canvas").getContext("2d");
+  if (!measuringContext) {
+    throw new Error("Unable to measure table column widths.");
+  }
+  measuringContext.font = getComputedStyle(table).font;
+  if (!headingContext) {
+    throw new Error("Unable to measure table heading widths.");
+  }
+  headingContext.font = getComputedStyle(
+    table.querySelector("th") ?? table
+  ).font;
+  const columnWidths = columns.map((column, index) => {
+    const values = displayRows.map((row) => row[index]);
+    const headingWidth = getColumnWidth(
+      [column.label],
+      headingContext,
+      0
+    );
+    if (
+      (currentLeague === "CFB" || currentLeague === "MBB") &&
+      currentView !== "futures" &&
+      column.type === "team"
+    ) {
+      const widestTeamWord = Math.max(
+        0,
+        ...values.flatMap((value) =>
+          String(value)
+            .split(/\r?\n/)
+            .map((line) => measuringContext.measureText(line).width)
+        )
+      );
+      return Math.max(headingWidth, Math.ceil(widestTeamWord + 24));
+    }
+    if (index === 0 && (column.type === "team" || column.type === "matchup")) {
+      if (column.type === "matchup" && (narrowTableViewport.matches || currentLeague === "MBB")) {
+        const widestLine = Math.max(
+          headingWidth - 24,
+          measuringContext.measureText("@").width,
+          ...values.flatMap((value) =>
+            String(value)
+              .split(/\r?\n/)
+              .map((line) => measuringContext.measureText(line).width)
+          )
+        );
+        return Math.max(64, Math.ceil(widestLine + 24));
+      }
+      const maxCharacters = Math.max(
+        column.label.length,
+        ...values.map((value) => String(value).length)
+      );
+      const characterWidth = measuringContext.measureText("0").width;
+      return Math.max(
+        Math.ceil((maxCharacters + 4) * characterWidth + 24),
+        headingWidth
+      );
+    }
+    const minWidth =
+      column.key === "avg_points_for_against" ? 200 : 112;
+    return Math.max(
+      minWidth,
+      getColumnWidth(values, measuringContext, 0),
+      headingWidth
+    );
+  });
+  table.style.setProperty(
+    "--table-min-width",
+    `${columnWidths.reduce((total, width) => total + width, 0)}px`
+  );
+  table.querySelector("colgroup")?.remove();
+  const colgroup = document.createElement("colgroup");
+  columnWidths.forEach((width) => {
+    const col = document.createElement("col");
+    col.style.width = `${width}px`;
+    colgroup.appendChild(col);
+  });
+  table.prepend(colgroup);
+  columns.forEach((column) => {
+    const th = document.createElement("th");
+    const content = document.createElement("span");
+    content.className = "cell-content";
+    content.textContent = column.label;
+    th.appendChild(content);
+    th.dataset.columnKey = column.key;
+    headerRow.appendChild(th);
+  });
+  if (metrics.length === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = columns.length;
+    cell.textContent =
+      currentView === "futures"
+        ? "No upcoming matchups found."
+        : historicalView
+          ? `No historical statistics found for ${selectedTeam}.`
+          : "No statistics available for this season.";
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    renderColumnToggles(columns);
+    applyColumnVisibility();
+    return;
+  }
+  displayRows.forEach((values, rowIndex) => {
+    const data = metrics[rowIndex];
+    const row = document.createElement("tr");
+    columns.forEach((column, columnIndex) => {
+      const value = values[columnIndex];
+      const percentageColumn =
+        column.type === "percentage" ||
+        (column.type === "team-pick" && currentView === "futures");
+      const cell = createCell(
+        value,
+        percentageColumn ? "metric-cell" : ""
+      );
+      cell.dataset.columnKey = column.key;
+      if (percentageColumn) {
+        const percentage = getPercentageValue(
+          getMetricValue(data, column.key)
+        );
+        cell.dataset.metric = column.key;
+        cell.dataset.colorable = String(
+          column.type === "percentage"
+        );
+        cell.dataset.percentage =
+          percentage === null ? "" : String(percentage);
+        cell.dataset.originalText = value;
+      }
+      row.appendChild(cell);
+    });
+    tbody.appendChild(row);
+  });
+  renderColumnToggles(columns);
+  applyPercentageFilter();
+  applyColumnVisibility();
+}
+
+// ------------------------------
+// Percentage filtering and coloring
+// ------------------------------
+
+function applyPercentageFilter() {
+  const lower = Number(lowerMarker.value);
+  const higher = Number(higherMarker.value);
+  const rows = tbody.querySelectorAll("tr");
+  rows.forEach((row) => {
+    const cells = row.querySelectorAll("td.metric-cell");
+    const riskItems = Array.from(cells);
+    const hasQualifyingPercentage = riskItems.some(
+      (item) => {
+        if (item.dataset.percentage === "") {
+          return false;
+        }
+        const value = Number(item.dataset.percentage);
+        return Number.isFinite(value) && value >= higher;
+      }
+    );
+
+    // If filtering is enabled, hide rows where no percentage
+    // reaches the selected Higher Than threshold.
+    row.hidden =
+      highPercentageFilterEnabled &&
+      cells.length > 0 &&
+      !hasQualifyingPercentage;
+    riskItems.forEach((item) => {
+      item.classList.remove(
+        "val-red",
+        "val-yellow",
+        "val-green"
+      );
+      const setContent = (text) => setCellContent(item, text);
+      setContent(item.dataset.originalText);
+      if (item.dataset.percentage === "" && currentLeague !== "MBB") {
+        setContent("—");
+        return;
+      }
+      if (item.dataset.percentage === "") {
+        return;
+      }
+      const value = Number(item.dataset.percentage);
+      if (!Number.isFinite(value)) {
+        setContent("—");
+        return;
+      }
+
+      // Hide individual percentages below the threshold.
+      if (highPercentageFilterEnabled && value < higher) {
+        setContent("");
+        return;
+      }
+
+      if (item.dataset.colorable !== "true") {
+        return;
+      }
+
+      // Apply risk-scale coloring.
+      if (value < lower) {
+        item.classList.add("val-red");
+      } else if (value > higher) {
+        item.classList.add("val-green");
+      } else {
+        item.classList.add("val-yellow");
+      }
+    });
+  });
+  applyColumnVisibility();
+}
