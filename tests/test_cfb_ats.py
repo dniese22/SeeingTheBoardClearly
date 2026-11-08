@@ -1,12 +1,45 @@
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import polars as pl
 
-from cfb_data import canonicalize_schedules
+from cfb_data import canonicalize_schedules, export_cfb_data
 from data_logic import compute_opponent_records, compute_team_metrics
 
 
 class CfbAtsTests(unittest.TestCase):
+    def test_export_excludes_pre_2023_seasons_from_all_history(self):
+        schedules = canonicalize_schedules(pl.DataFrame([
+            {
+                "season": season, "week": 1, "home_team": "Georgia",
+                "away_team": "Auburn", "home_score": 30, "away_score": 20,
+                "spread_line": 3.5, "total_line": 42.5,
+                "home_conference": "SEC", "away_conference": "SEC",
+            }
+            for season in (2022, 2023, 2024)
+        ]))
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with (
+                patch("cfb_data.OUTPUT_DIR", output),
+                patch("cfb_data._current_ap_ranks", return_value={}),
+                patch("cfb_data._load_schedules", return_value=schedules) as load,
+            ):
+                export_cfb_data()
+            requested = load.call_args.args[0]
+            self.assertEqual(requested[0], 2023)
+            self.assertNotIn(2022, requested)
+            seasons = json.loads((output / "seasons.json").read_text(encoding="utf-8"))
+            self.assertIn(2023, seasons)
+            self.assertNotIn(2022, seasons)
+            for path in (output / "all").glob("*.json"):
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                self.assertTrue(all(row["season"] >= 2023 for row in payload["rows"]))
+            self.assertFalse((output / "2022").exists())
+
     def test_existing_canonical_spread_line_is_not_reversed(self):
         schedules = pl.DataFrame(
             [

@@ -8,10 +8,11 @@ from pathlib import Path
 
 import polars as pl
 
-from data_logic import MIN_DATA_SEASON, compute_team_metrics
+from data_logic import compute_team_metrics
 
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT_DIR / "static" / "data" / "cfb"
+MIN_CFB_SEASON = 2023
 MAX_JSON_BYTES = 90 * 1024 * 1024
 POWER_FOUR = {"ACC", "BIG TEN", "BIG 12", "SEC"}
 logger = logging.getLogger(__name__)
@@ -392,8 +393,8 @@ def export_cfb_data(futures_only: bool = False) -> None:
         return
 
     schedules = _load_schedules(
-        list(range(MIN_DATA_SEASON, current_season + 1))
-    )
+        list(range(MIN_CFB_SEASON, current_season + 1))
+    ).filter(pl.col("season") >= MIN_CFB_SEASON)
     metadata = _team_metadata(schedules, current_ap_ranks, current_season)
     eligible = _eligible_team_keys(metadata)
     measured, _ = compute_team_metrics(schedules)

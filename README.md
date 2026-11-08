@@ -1,9 +1,9 @@
 # SeeingTheBoardClear
 This repository is for code for a website to view betting trends.
 
-NFL and CFB Betting History is maintained from the 2016 season onward.
-Seasonal data pulls and exports use that cutoff; older season exports are not
-retained.
+NFL Betting History is maintained from the 2016 season onward, and CFB
+Betting History from the 2023 season onward. Seasonal data pulls and exports
+use those cutoffs.
 
 ## NFL odds export
 
@@ -55,8 +55,9 @@ Team column is sized to the wider word.
 
 The site also has a men's NCAA Division I basketball tab. SportsDataverse
 schedule data provides 2026-27 final scores for Division I teams. The MBB
-Teams filter defaults to all teams and can select any conference or the current
-AP Top 25. In Futures, a game appears when either team matches the filter.
+Teams filter defaults to the current AP Top 25 and can select all teams or
+any conference. MBB History shows each team's current AP rank, or a dash if
+unranked. In Futures, a game appears when either team matches the filter.
 Conference membership and AP rankings are refreshed with the basketball
 exports; rankings come from the current-season ESPN AP poll.
 

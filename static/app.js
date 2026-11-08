@@ -56,7 +56,7 @@ let metrics = [];
 let seasons = [];
 let currentLeague = "NFL";
 let cfbTeamFilterValue = "ap_top_25";
-let mbbTeamFilterValue = "all";
+let mbbTeamFilterValue = "ap_top_25";
 let latestTeamRows = [];
 let selectedTeam = "";
 let currentView = "percentages";
@@ -288,6 +288,7 @@ function getTableColumns() {
         type: "percentage",
       },
       { key: "avg_points_for_against", label: "Avg Points For/Against", type: "metric" },
+      { key: "ap_rank", label: "Current AP Rank", type: "metric" },
     ];
   }
 
@@ -1976,7 +1977,7 @@ function handleLeagueChange(league) {
   currentLeague = league;
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
-  mbbTeamFilterValue = "all";
+  mbbTeamFilterValue = "ap_top_25";
   if (league === "MBB") {
     currentView = "percentages";
     teamLocation = "overall";
