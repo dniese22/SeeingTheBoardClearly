@@ -1,44 +1,36 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401856740,Alabama,LSU,DraftKings,-6.0,+4,+6,-4,-6,53.5,+150,+185,-180,-225,ok
-401860911,Boise State,Colorado State,DraftKings,16.5,-19.5,-16.5,+19.5,+16.5,69.5,-1200,-800,+750,+550,ok
-401856851,Cincinnati,Houston,DraftKings,-10.5,+10.5,+10.5,-10.5,-10.5,61.5,+320,+300,-410,-380,ok
-401856745,Kentucky,Tennessee,DraftKings,-6.0,+6,+6,-6,-6,49.5,+170,+170,-205,-205,ok
-401858290,Merrimack,Wake Forest,DraftKings,-46.5,+47.5,+46.5,-47.5,-46.5,55.5,OFF,OFF,OFF,OFF,ok
-401858514,Oregon,Ohio State,DraftKings,-7.5,+6,+7.5,-6,-7.5,44.5,+195,+245,-238,-305,ok
-401858516,Penn State,Washington,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,45.5,+102,+114,-122,-135,ok
-401858517,Rutgers,Wisconsin,DraftKings,-19.5,+16.5,+19.5,-16.5,-19.5,45.5,+525,+700,-750,-1100,ok
-401856744,Texas A&M,South Carolina,DraftKings,-6.5,+6.5,+6.5,-6.5,-6.5,52.5,+180,+205,-218,-250,ok
-401856850,UCF,Kansas,DraftKings,-6.0,+2.5,+6,-2.5,-6,48.5,+110,+180,-130,-218,ok
-401856742,Vanderbilt,Mississippi State,DraftKings,-2.5,+3,+2.5,-3,-2.5,48.5,+114,+120,-135,-142,ok
-401856852,Colorado,Arizona State,DraftKings,-3.0,+4,+3,-4,-3,47.5,+142,+136,-170,-162,ok
-401856741,Georgia,Ole Miss,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,56.5,-205,-175,+170,+145,ok
-401858513,Iowa,Northwestern,DraftKings,3.0,+2.5,-3,-2.5,+3,42.5,+110,-155,-130,+130,ok
-401858287,Louisville,Georgia Tech,DraftKings,14.5,-13.5,-14.5,+13.5,+14.5,62.5,-600,-650,+440,+470,ok
-401858291,Miami,Notre Dame,DraftKings,-7.0,+7.5,+7,-7.5,-7,54.5,+200,+225,-245,-278,ok
-401858511,Michigan State,Michigan,DraftKings,-14.0,+18.5,+14,-18.5,-14,39.5,+625,+440,-950,-600,ok
-401856739,Oklahoma,Florida,DraftKings,-4.5,+4,+4.5,-4,-4.5,45.5,+142,+164,-170,-198,ok
-401856856,West Virginia,Texas Tech,DraftKings,-16.5,+17.5,+16.5,-17.5,-16.5,66.5,+525,+525,-750,-750,ok
+401856889,Alabama,Vanderbilt,,,,,,,,,,,,no_lines_available
+401856857,Arizona State,UCF,,,,,,,,,,,,no_lines_available
 401856886,Auburn,Mississippi State,,,,,,,,,,,,no_lines_available
 401856858,Baylor,BYU,,,,,,,,,,,,no_lines_available
 401858294,Boston College,Notre Dame,,,,,,,,,,,,no_lines_available
 401858295,California,Virginia,,,,,,,,,,,,no_lines_available
 401856859,Cincinnati,Iowa State,,,,,,,,,,,,no_lines_available
 401858296,Duke,Miami,,,,,,,,,,,,no_lines_available
+401856884,Florida,Kentucky,,,,,,,,,,,,no_lines_available
 401858293,Florida State,Pittsburgh,,,,,,,,,,,,no_lines_available
 401858297,Georgia Tech,Clemson,,,,,,,,,,,,no_lines_available
-401858526,Illinois,UCLA,,,,,,,,,,,,no_lines_available
+401856860,Houston,Colorado,,,,,,,,,,,,no_lines_available
+401858526,Illinois,UCLA,DraftKings,-9.5,+12.5,+9.5,-12.5,-9.5,47.5,+380,+285,-500,-360,ok
+401856861,Kansas,West Virginia,,,,,,,,,,,,no_lines_available
 401856862,Kansas State,TCU,,,,,,,,,,,,no_lines_available
 401858298,Louisville,North Carolina,,,,,,,,,,,,no_lines_available
+401858523,Michigan,Oregon,,,,,,,,,,,,no_lines_available
 401856883,Missouri,Georgia,,,,,,,,,,,,no_lines_available
 401858525,Nebraska,Rutgers,,,,,,,,,,,,no_lines_available
+401858522,Northwestern,Ohio State,DraftKings,,+9.5,OFF,-9.5,OFF,48.5,+295,OFF,-375,OFF,ok
+401856887,Ole Miss,Oklahoma,,,,,,,,,,,,no_lines_available
+401860914,Oregon State,Boise State,,,,,,,,,,,,no_lines_available
 401858519,Purdue,Iowa,,,,,,,,,,,,no_lines_available
 401858299,Stanford,Virginia Tech,,,,,,,,,,,,no_lines_available
 401858300,Syracuse,NC State,,,,,,,,,,,,no_lines_available
+401856888,Tennessee,Texas A&M,,,,,,,,,,,,no_lines_available
 401856885,Texas,LSU,,,,,,,,,,,,no_lines_available
 401856863,Texas Tech,Oklahoma State,,,,,,,,,,,,no_lines_available
-401858518,USC,Indiana,DraftKings,-7.0,+10.5,+7,-10.5,-7,50.5,+320,+230,-410,-285,ok
+401858518,USC,Indiana,DraftKings,-7.0,+10.5,+7,-10.5,-7,49.5,+320,+220,-410,-270,ok
 401856864,Utah,Arizona,,,,,,,,,,,,no_lines_available
 401858301,Wake Forest,SMU,,,,,,,,,,,,no_lines_available
+401858521,Washington,Michigan State,,,,,,,,,,,,no_lines_available
 401858520,Wisconsin,Maryland,,,,,,,,,,,,no_lines_available
 401858524,Minnesota,Penn State,,,,,,,,,,,,no_lines_available
 401856882,South Carolina,Arkansas,,,,,,,,,,,,no_lines_available
