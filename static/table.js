@@ -201,6 +201,13 @@ function getDisplayValue(row, column) {
       row.home_implied_vs_average
     )}${homeMarker}`;
   }
+  if (column.type === "for-vs-opponent-against") {
+    return `${row.away_team}: ${formatAverageDifference(
+      row.away_for_vs_opponent_against
+    )}\n${row.home_team}: ${formatAverageDifference(
+      row.home_for_vs_opponent_against
+    )}`;
+  }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
     if (

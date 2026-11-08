@@ -42,6 +42,11 @@ scoring differential and shows that team's scoring difference. A dash means
 ESPN has not published a line for that matchup. The FastAPI app also fetches
 lines when it starts.
 
+For NFL, CFB, and MBB Futures, **Avg For vs Opp Avg Allowed** shows each
+team's average points scored minus its opponent's average points allowed,
+using the selected Previous Games window. Either team's result is shown as a
+dash if one of its two averages is unavailable.
+
 ## College football
 
 The site has NFL and CFB tabs. CFB history is loaded with

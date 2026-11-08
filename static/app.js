@@ -127,6 +127,8 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "home_implied_total",
   "away_team_total",
   "home_team_total",
+  "away_for_vs_opponent_against",
+  "home_for_vs_opponent_against",
   "is_ap_top_25",
 ]);
 
@@ -292,6 +294,11 @@ function getTableColumns() {
           showTeamTotals
             ? "team-score-totals"
             : "implied-team-totals",
+      },
+      {
+        key: "avg_for_vs_opp_against",
+        label: "Avg For vs Opp Avg Allowed",
+        type: "for-vs-opponent-against",
       },
     );
   } else {

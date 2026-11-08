@@ -177,6 +177,27 @@ function calculateImpliedTeamTotal(totalLine, teamSpread) {
   return (total - spread) / 2;
 }
 
+function calculateAverageDifference(minuend, subtrahend) {
+  const isMissing = (value) =>
+    value === null ||
+    value === undefined ||
+    (typeof value === "string" && value.trim() === "");
+  if (
+    isMissing(minuend) ||
+    isMissing(subtrahend) ||
+    !["number", "string"].includes(typeof minuend) ||
+    !["number", "string"].includes(typeof subtrahend)
+  ) {
+    return null;
+  }
+  const first = Number(minuend);
+  const second = Number(subtrahend);
+  if (!Number.isFinite(first) || !Number.isFinite(second)) {
+    return null;
+  }
+  return first - second;
+}
+
 function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
   const average = Number(averagePointsFor);
   if (
@@ -298,6 +319,14 @@ function buildFuturesMetrics(
     matchup.home_implied_vs_average = calculateImpliedVsAverage(
       matchup.home_implied_total,
       homeStats?.avg_points_for
+    );
+    matchup.away_for_vs_opponent_against = calculateAverageDifference(
+      awayStats?.avg_points_for,
+      homeStats?.avg_points_against
+    );
+    matchup.home_for_vs_opponent_against = calculateAverageDifference(
+      homeStats?.avg_points_for,
+      awayStats?.avg_points_against
     );
 
     metricKeys.forEach((key) => {
