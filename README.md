@@ -70,6 +70,11 @@ History supports Overall, Home, and Away splits; the Previous Games window is
 selected before the split. Records show pushes as a third number when present,
 and percentages exclude pushes. Bracketed Over and ATS differences are the
 average result relative to the saved total or team spread.
+Scoring Rank Off/Def ranks all Division I teams by average points scored
+(highest first) and allowed (lowest first), using the selected Previous Games
+window and Overall/Home/Away split. Ties share a rank and skip the subsequent
+positions; teams without games in the selected split show a dash. These are
+unadjusted scoring ranks, not KenPom efficiency rankings.
 
 MBB Futures follows the CFB Futures calculations and columns, using upcoming
 DraftKings moneylines, spreads, and totals. Win selects the team with the higher

@@ -288,6 +288,7 @@ function getTableColumns() {
         type: "percentage",
       },
       { key: "avg_points_for_against", label: "Avg Points For/Against", type: "metric" },
+      { key: "scoring_rank_off_def", label: "Scoring Rank Off/Def", type: "metric" },
       { key: "ap_rank", label: "Current AP Rank", type: "metric" },
     ];
   }
@@ -1395,6 +1396,11 @@ function getDisplayValue(row, column) {
     }
     return `For: ${Number(pointsFor).toFixed(1)}\nAgainst: ${Number(pointsAgainst).toFixed(1)}`;
   }
+  if (column.key === "scoring_rank_off_def") {
+    const offense = getMetricValue(row, "scoring_off_rank");
+    const defense = getMetricValue(row, "scoring_def_rank");
+    return `Off: ${offense ?? "—"}\nDef: ${defense ?? "—"}`;
+  }
   if (column.key === "opponents_record") {
     return formatRecord(row.opponent_wins, row.opponent_losses);
   }
@@ -1492,11 +1498,46 @@ function getMetricValue(row, key) {
       "point_diff",
       "avg_points_for",
       "avg_points_against",
-    ].concat(currentLeague === "MBB" ? ["ats_line_diff"] : []).includes(key)
+    ].concat(currentLeague === "MBB"
+      ? ["ats_line_diff", "scoring_off_rank", "scoring_def_rank"]
+      : []).includes(key)
   ) {
     return row[`${teamLocation}_${key}`];
   }
   return row[key];
+}
+
+function addMbbScoringRanks(rows) {
+  const rankedRows = rows.map((row) => ({ ...row }));
+  const seasons = new Map();
+  rankedRows.forEach((row) => {
+    if (!seasons.has(row.season)) {
+      seasons.set(row.season, []);
+    }
+    seasons.get(row.season).push(row);
+  });
+  seasons.forEach((seasonRows) => {
+    for (const prefix of ["", "home_", "away_"]) {
+      for (const [metric, rankKey, direction] of [
+        ["avg_points_for", "scoring_off_rank", -1],
+        ["avg_points_against", "scoring_def_rank", 1],
+      ]) {
+        const key = `${prefix}${metric}`;
+        const rankField = `${prefix}${rankKey}`;
+        const eligible = seasonRows.filter((row) =>
+          row[key] !== null && row[key] !== undefined && row[key] !== "" &&
+          Number.isFinite(Number(row[key]))
+        );
+        eligible.sort((a, b) => direction * (Number(a[key]) - Number(b[key])));
+        eligible.forEach((row, index) => {
+          row[rankField] = index > 0 && Number(row[key]) === Number(eligible[index - 1][key])
+            ? eligible[index - 1][rankField]
+            : index + 1;
+        });
+      }
+    }
+  });
+  return rankedRows;
 }
 
 function formatAverageDifference(value) {
@@ -1942,11 +1983,12 @@ async function loadCurrentView() {
     ) {
       return;
     }
+    const historyRows = league === "MBB" ? addMbbScoringRanks(result.rows) : result.rows;
     metrics = team
-      ? result.rows
+      ? historyRows
           .filter((row) => getTeamName(row) === team)
           .sort((a, b) => Number(b.season) - Number(a.season))
-      : result.rows.filter(teamMatchesFilter);
+      : historyRows.filter(teamMatchesFilter);
     renderTable();
     const viewType = team ? "seasons" : "teams";
     statusEl.textContent =
@@ -2129,7 +2171,8 @@ async function initializeLeagueData(league) {
       loadCurrentView();
       return;
     }
-    metrics = latest.rows.filter(teamMatchesFilter);
+    const historyRows = league === "MBB" ? addMbbScoringRanks(latest.rows) : latest.rows;
+    metrics = historyRows.filter(teamMatchesFilter);
     renderTable();
     statusEl.textContent =
       `Loaded ${metrics.length} ${league} teams for ${formatSeasonLabel(latestSeason, league)}.`;
