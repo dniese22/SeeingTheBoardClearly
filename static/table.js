@@ -158,6 +158,18 @@ function createCell(text, className = "") {
   return cell;
 }
 
+function formatFuturesTeamName(team) {
+  if (currentLeague !== "MBB" || currentView !== "futures") {
+    return team;
+  }
+  const words = String(team ?? "—").trim().split(/\s+/);
+  return words[words.length - 1] || "—";
+}
+
+function formatFuturesWinRecord(row, side) {
+  return `[${formatRecord(row[`win_${side}_wins`], row[`win_${side}_losses`])}]`;
+}
+
 function getDisplayValue(row, column) {
   if (column.type === "season") {
     return row.season === null || row.season === undefined
@@ -178,7 +190,7 @@ function getDisplayValue(row, column) {
       : matchup;
   }
   if (column.type === "team-score-totals") {
-    return `${row.away_team} ${row.away_team_total ?? "—"}\n${row.home_team} ${row.home_team_total ?? "—"}`;
+    return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
   }
   if (column.type === "implied-team-totals") {
     if (
@@ -189,22 +201,22 @@ function getDisplayValue(row, column) {
     ) {
       return "—";
     }
-    return `${row.away_team} ${Number(row.away_implied_total).toFixed(1)} / ${row.home_team} ${Number(row.home_implied_total).toFixed(1)}`;
+    return `${formatFuturesTeamName(row.away_team)} ${Number(row.away_implied_total).toFixed(1)} / ${formatFuturesTeamName(row.home_team)} ${Number(row.home_implied_total).toFixed(1)}`;
   }
   if (column.type === "implied-vs-average") {
     const showImpliedMarker = hasActualTeamTotals();
     const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average !== null ? "*" : "";
     const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average !== null ? "*" : "";
-    return `${row.away_team} ${formatAverageDifference(
+    return `${formatFuturesTeamName(row.away_team)} ${formatAverageDifference(
       row.away_implied_vs_average
-    )}${awayMarker}\n${row.home_team} ${formatAverageDifference(
+    )}${awayMarker}\n${formatFuturesTeamName(row.home_team)} ${formatAverageDifference(
       row.home_implied_vs_average
     )}${homeMarker}`;
   }
   if (column.type === "for-vs-opponent-against") {
-    return `${row.away_team}: ${formatAverageDifference(
+    return `${formatFuturesTeamName(row.away_team)}: ${formatAverageDifference(
       row.away_for_vs_opponent_against
-    )}\n${row.home_team}: ${formatAverageDifference(
+    )}\n${formatFuturesTeamName(row.home_team)}: ${formatAverageDifference(
       row.home_for_vs_opponent_against
     )}`;
   }
@@ -215,7 +227,7 @@ function getDisplayValue(row, column) {
       column.teamKey === "winning_team" &&
       row.winning_team_tie
     ) {
-      return `${row.away_team} (${row.away_moneyline ?? "—"}) | ${row.home_team} (${row.home_moneyline ?? "—"})`;
+      return `${formatFuturesTeamName(row.away_team)} (${row.away_moneyline ?? "—"}) ${formatFuturesWinRecord(row, "away")} | ${formatFuturesTeamName(row.home_team)} (${row.home_moneyline ?? "—"}) ${formatFuturesWinRecord(row, "home")}`;
     }
     if (
       currentView === "futures" &&
@@ -266,7 +278,10 @@ function getDisplayValue(row, column) {
       column.key === "ats_pct"
         ? ` ${formatAverageDifference(pointDiff)}`
         : "";
-    return `${team} (${line ?? "—"})${pointDiffDisplay}`;
+    const recordDisplay = column.teamKey === "winning_team"
+      ? ` ${formatFuturesWinRecord(row, isAwayTeam ? "away" : "home")}`
+      : "";
+    return `${formatFuturesTeamName(team)} (${line ?? "—"})${pointDiffDisplay}${recordDisplay}`;
   }
   if (column.type === "team") {
     const teamName = getTeamName(row);
@@ -355,7 +370,7 @@ function formatMetricRecord(row, key) {
       ? formatMbbRecord({over_wins: row.over_home_wins, over_losses: row.over_home_losses,
           over_pushes: row.over_home_pushes}, "over")
       : formatRecord(row.over_home_wins, row.over_home_losses);
-    return `${row.away_team} ${awayRecord} | ${row.home_team} ${homeRecord}`;
+    return `${formatFuturesTeamName(row.away_team)} ${awayRecord} | ${formatFuturesTeamName(row.home_team)} ${homeRecord}`;
   }
   const prefix = teamLocation === "overall" ? "" : `${teamLocation}_`;
   if (currentLeague === "MBB") {

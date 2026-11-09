@@ -412,6 +412,10 @@ function buildFuturesMetrics(
         : null;
     });
 
+    matchup.win_away_wins = awayStats?.win_wins ?? null;
+    matchup.win_away_losses = awayStats?.win_losses ?? null;
+    matchup.win_home_wins = homeStats?.win_wins ?? null;
+    matchup.win_home_losses = homeStats?.win_losses ?? null;
     matchup.over_away_wins = awayStats?.over_wins ?? null;
     matchup.over_away_losses = awayStats?.over_losses ?? null;
     matchup.over_home_wins = homeStats?.over_wins ?? null;

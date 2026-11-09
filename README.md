@@ -64,7 +64,7 @@ Team column is sized to the wider word.
 
 ## Men's college basketball
 
-The site also has a men's NCAA Division I basketball tab. SportsDataverse
+The site also has a **CBB** tab for men's NCAA Division I basketball. SportsDataverse
 schedule data provides 2026-27 final scores for Division I teams. The MBB
 Teams filter defaults to the current AP Top 25 and can select all teams or
 any conference. MBB History shows each team's conference and current AP rank,
@@ -94,6 +94,10 @@ Overall/Home/Away rules. NFL ranks its available NFL teams; CFB ranks the
 available Power 4 and AP Top 25 teams in the data, not all FBS teams. A dash
 indicates no available average for that split. Rankings are calculated per
 season before team or conference filters are applied.
+The NFL, CFB, and MBB Futures Win columns include the selected team's win-loss
+record in brackets, using the selected Previous Games window. When the win
+percentages are tied, both teams' records are shown; unavailable records
+appear as `[—]`.
 The rightmost History column sums each opponent's full-season win-loss record
 for every matchup in the selected Previous Games window, counting repeat
 opponents once per game. Like NFL and CFB, this column remains overall when
@@ -125,7 +129,8 @@ Games window. Missing lines or statistics are shown as dashes.
 MBB History wraps team names one word per line and sizes the Team column to
 the widest word. In MBB Futures, the matchup lists the away team above the
 home team; on phone-sized screens, names wrap one word per line and the
-Matchup column fits the widest word. The Risk Scale and Higher Than filter apply to Win, Over, and
+Matchup column fits the widest word. Other Futures cells show only the last
+word of each team name; the full names remain in Matchup. The Risk Scale and Higher Than filter apply to Win, Over, and
 Cover ATS percentages in History and follows the same Futures filtering and
 coloring rules as NFL and CFB.
 

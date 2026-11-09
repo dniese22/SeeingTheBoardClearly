@@ -504,13 +504,7 @@ function teamMatchesFilter(row) {
 function updateViewUI() {
   const futuresView = currentView === "futures";
   const isMbb = currentLeague === "MBB";
-  tableTitle.textContent = futuresView
-    ? isMbb
-      ? "Men's College Basketball Futures"
-      : "Betting Futures"
-    : isMbb
-      ? "Men's College Basketball Game History"
-      : "Betting History";
+  tableTitle.textContent = futuresView ? "Betting Futures" : "Betting History";
   percentagesViewButton.setAttribute(
     "aria-pressed",
     String(currentView === "percentages")
