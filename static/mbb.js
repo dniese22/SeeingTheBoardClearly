@@ -136,18 +136,12 @@ async function loadMbbFutures(version, view, league) {
     seasonMetrics.rows
   );
   renderTable();
-  const impliedNote = mbbHasActualTeamTotals()
-    ? " * indicates an implied total and its corresponding average difference."
-    : "";
+  const impliedNote = " * indicates an implied total and its corresponding average difference.";
   const oddsNote = oddsError ? ` DraftKings odds unavailable: ${oddsError.message}.` : "";
   statusEl.textContent = (metrics.length
     ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.`
     : "No upcoming men's college basketball matchups match the selected filter.") +
     impliedNote + oddsNote;
-}
-
-function mbbHasActualTeamTotals() {
-  return currentLeague === "MBB" && hasActualTeamTotals();
 }
 
 function populateMbbTeamFilter(teamRows) {

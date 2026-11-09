@@ -43,9 +43,7 @@ function renderColumnToggles(columns) {
     }
 
     // Excluded fields are never offered as toggles.
-    const derivedDisplayColumn =
-      column.type === "implied-vs-average" ||
-      column.type === "implied-team-totals";
+    const derivedDisplayColumn = column.type === "implied-vs-average";
     if (isExcludedMetricKey(column.key) && !derivedDisplayColumn) {
       return;
     }
@@ -91,8 +89,6 @@ function getColumnToggleLabel(column) {
   }
   const compactLabels = {
     avg_points_for_against: "Avg Points F/A",
-    implied_vs_average: "Avg vs. Imp TT",
-    implied_team_totals: "Imp TT",
   };
   return compactLabels[column.key] ?? column.label;
 }
@@ -192,21 +188,10 @@ function getDisplayValue(row, column) {
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
   }
-  if (column.type === "implied-team-totals") {
-    if (
-      row.away_implied_total === null ||
-      row.away_implied_total === undefined ||
-      row.home_implied_total === null ||
-      row.home_implied_total === undefined
-    ) {
-      return "—";
-    }
-    return `${formatFuturesTeamName(row.away_team)} ${Number(row.away_implied_total).toFixed(1)} / ${formatFuturesTeamName(row.home_team)} ${Number(row.home_implied_total).toFixed(1)}`;
-  }
   if (column.type === "implied-vs-average") {
-    const showImpliedMarker = hasActualTeamTotals();
-    const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average !== null ? "*" : "";
-    const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average !== null ? "*" : "";
+    const showImpliedMarker = currentLeague === "CFB" || currentLeague === "MBB";
+    const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
+    const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average != null ? "*" : "";
     return `${formatFuturesTeamName(row.away_team)} ${formatAverageDifference(
       row.away_implied_vs_average
     )}${awayMarker}\n${formatFuturesTeamName(row.home_team)} ${formatAverageDifference(

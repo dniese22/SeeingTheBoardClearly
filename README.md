@@ -138,11 +138,12 @@ DraftKings moneylines, spreads, and totals. A missing betting line shows a dash
 without removing the matchup. Win selects the team with the higher
 historical win percentage; Cover ATS selects the higher scoring differential.
 Over shows both teams' records or their average over percentage. When
-DraftKings team-total lines are available, MBB uses them and marks any
-fallback implied totals and corresponding average differences with an
-asterisk. Otherwise, the table shows Implied Team Totals, calculated from the
-game total and team spreads. Average differences use the selected Previous
-Games window. Missing lines or statistics are shown as dashes.
+DraftKings team-total lines are available, MBB uses them; otherwise, it uses
+implied totals calculated from the game total and team spreads. The Team
+Totals (Implied = *) and Average vs. Team Total columns mark each implied
+total and its corresponding average difference with an asterisk. Average
+differences use the selected Previous Games window. Missing lines or
+statistics are shown as dashes.
 MBB History wraps team names one word per line and sizes the Team column to
 the widest word. In MBB Futures, the matchup lists the away team above the
 home team; on phone-sized screens, names wrap one word per line and the
@@ -241,14 +242,13 @@ full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
 CFB Betting Futures uses available DraftKings team totals and otherwise falls
 back independently for each team to an implied total, calculated from the game
-total and signed spread: `(game total - team spread) / 2`. When actual and
-implied totals are shown together, an asterisk marks each implied total and
-its corresponding average difference; if no actual totals are available, the
-table shows Implied Team Totals instead. The average comparison subtracts each
+total and signed spread: `(game total - team spread) / 2`. The Team Totals
+(Implied = *) and Average vs. Team Total columns mark each implied total and
+its corresponding average difference with an asterisk. The average comparison subtracts each
 team's displayed total from its historical average points scored. Missing
 actual lines and missing inputs for an implied total show a dash.
-The visible-column controls use compact labels such as `Avg Points F/A`,
-`Avg vs. Imp TT`, and `Imp TT`.
+The visible-column controls use compact labels such as `Avg Points F/A` and
+`Avg vs. Team Total`.
 Table cells show no more than three lines of content. On narrow screens, the
 Team or Matchup column stays fixed while the remaining columns scroll horizontally.
 In the Futures table on phones, team abbreviations stack within a compact Matchup

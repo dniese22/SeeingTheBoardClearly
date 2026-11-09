@@ -247,12 +247,6 @@ function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
   return average - impliedTotal;
 }
 
-function hasActualTeamTotals() {
-  return ["MBB", "CFB"].includes(currentLeague) && metrics.some(
-    (row) => row.away_actual_team_total || row.home_actual_team_total
-  );
-}
-
 function buildFuturesMetrics(
   games,
   seasonRows,

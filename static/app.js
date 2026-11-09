@@ -277,8 +277,7 @@ function getTableColumns() {
   }
 
   if (currentView === "futures") {
-    const hasActualTotals = hasActualTeamTotals();
-    const showTeamTotals = currentLeague === "NFL" || hasActualTotals;
+    const isCollege = currentLeague === "MBB" || currentLeague === "CFB";
     columns.push({ key: "matchup", label: "Matchup", type: "matchup" });
     columns.push(
       { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
@@ -286,22 +285,13 @@ function getTableColumns() {
       { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" },
       {
         key: "implied_vs_average",
-        label:
-          showTeamTotals
-            ? "Average vs. Team Total"
-            : "Average vs. Implied TT",
+        label: "Average vs. Team Total",
         type: "implied-vs-average",
       },
       {
-        key: showTeamTotals ? "team_score_totals" : "implied_team_totals",
-        label:
-          showTeamTotals
-            ? (hasActualTotals ? "Team Totals (implied *)" : "Team Totals")
-            : "Implied Team Totals",
-        type:
-          showTeamTotals
-            ? "team-score-totals"
-            : "implied-team-totals",
+        key: "team_score_totals",
+        label: isCollege ? "Team Totals (Implied = *)" : "Team Totals",
+        type: "team-score-totals",
       },
       {
         key: "avg_for_vs_opp_against",
@@ -672,7 +662,7 @@ async function loadCurrentView() {
           ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using implied totals.`
           : ` SportsGameOdds team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
         : "";
-      const impliedNote = league === "CFB" && hasActualTeamTotals()
+      const impliedNote = league === "CFB"
         ? " * indicates an implied total and its corresponding average difference."
         : "";
       statusEl.textContent = metrics.length
