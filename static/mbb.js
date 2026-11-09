@@ -117,6 +117,14 @@ async function loadMbbFutures(version, view, league) {
     console.error(error);
     oddsError = error;
   }
+  let supplementalOdds = new Map();
+  let supplementalError = null;
+  try {
+    supplementalOdds = await fetchCollegeSportsGameOdds(league);
+  } catch (error) {
+    console.error(error);
+    supplementalError = error;
+  }
   const latestSeason = seasons[seasons.length - 1];
   const full = await fetchMetrics(latestSeason, null, league);
   if (version !== requestVersion || currentView !== view || currentLeague !== league) {
@@ -132,16 +140,20 @@ async function loadMbbFutures(version, view, league) {
   }
   metrics = buildFuturesMetrics(
     nextMbbMatchups(schedule, seasonMetrics.rows.filter(mbbTeamMatchesFilter))
-      .map((game) => ({ ...oddsByGame.get(String(game.game_id)), ...game })),
+      .map((game) => ({
+        ...mergeAvailableOdds(oddsByGame.get(String(game.game_id)), supplementalOdds.get(String(game.game_id))),
+        ...game,
+      })),
     seasonMetrics.rows
   );
   renderTable();
   const impliedNote = " * indicates an implied total and its corresponding average difference.";
   const oddsNote = oddsError ? ` DraftKings odds unavailable: ${oddsError.message}.` : "";
+  const supplementalNote = supplementalError ? ` SportsGameOdds unavailable: ${supplementalError.message}.` : "";
   statusEl.textContent = (metrics.length
     ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.`
     : "No upcoming men's college basketball matchups match the selected filter.") +
-    impliedNote + oddsNote;
+    impliedNote + oddsNote + supplementalNote;
 }
 
 function populateMbbTeamFilter(teamRows) {

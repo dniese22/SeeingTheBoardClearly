@@ -17,6 +17,7 @@ on:
       - Update NFL Betting Lines
       - Update NFL Team Totals
       - Update CFB Betting Lines
+      - Update College SportsGameOdds
       - Update Betting Data
     types:
       - completed

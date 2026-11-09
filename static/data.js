@@ -68,6 +68,32 @@ async function fetchFutures(league = currentLeague) {
   return fetchJSON(`${leagueDataPath(league)}/futures.json`, { cache: "no-store" });
 }
 
+async function fetchCollegeSportsGameOdds(league) {
+  const data = await fetchJSON(`${leagueDataPath(league)}/sports-game-odds.json`, { cache: "no-store" });
+  const key = league === "CFB" ? "event_id" : "game_id";
+  const fields = ["away_moneyline", "home_moneyline", "away_spread", "home_spread",
+    "total_line", "away_team_total", "home_team_total"];
+  if (data.source !== "SportsGameOdds" || data.bookmaker !== "DraftKings" ||
+      !Array.isArray(data.games) ||
+      data.games.some((game) => !game || game[key] == null ||
+        fields.some((field) => game[field] != null &&
+          (game[field] === "" || !Number.isFinite(Number(game[field]))))) ||
+      new Set(data.games.map((game) => String(game[key]))).size !== data.games.length) {
+    throw new Error("College SportsGameOdds data is invalid.");
+  }
+  return new Map(data.games.map((game) => [String(game[key]), game]));
+}
+
+function mergeAvailableOdds(base, supplement) {
+  const result = { ...base };
+  for (const [key, value] of Object.entries(supplement ?? {})) {
+    if (value !== null && value !== undefined && value !== "") {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 async function fetchBettingLines(league = currentLeague) {
   const filename = league === "CFB" ? "cfbBettingLines.csv" : "nflBettingLines.csv";
   const response = await fetch(`./${filename}`, { cache: "no-store" });

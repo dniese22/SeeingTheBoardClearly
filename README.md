@@ -17,8 +17,8 @@ After these workflow changes are published, select **Actions → Run All Betting
 Updates → Run workflow**, using the `main` branch, to refresh all production
 data and deploy the results to GitHub Pages. It runs the general data export,
 NFL lines and team totals, CFB lines and team totals, CBB odds, and CBB schedule
-in sequence. Each refresh checks out the latest `main` so it includes earlier
-updates. The experimental college SportsGameOdds probe is not part of this run.
+followed by college SportsGameOdds in sequence. Each refresh checks out the
+latest `main` so it includes earlier updates.
 
 The workflow itself has no schedule and does not change the existing refresh
 schedules. It uses the existing `ODDS_API_KEY` and `SPORTSGAMEODDS_API_KEY`
@@ -212,22 +212,42 @@ DraftKings market availability and account access are not guaranteed. If the
 team-total refresh fails, the workflow reports the failure while preserving
 the prior team-total file and publishing the ESPN lines.
 
-The manual **Test College SportsGameOdds Coverage** workflow tests, without
-publishing or changing existing odds, at most one CFB event and one CBB event
-for an ACC, Big Ten, Big 12, SEC, or Atlantic 10 team. It requires the
-`SPORTSGAMEODDS_API_KEY` secret and a SportsGameOdds `teamID` for the CBB team;
-it verifies that team against the published conference metadata before
-requesting CBB odds. The provider's
-[teams endpoint](https://sportsgameodds.com/docs/endpoints/getTeams) or
-[API explorer](https://sportsgameodds.com/docs/reference) can be used to find
-team IDs; use `leagueID=NCAAB` and a small `limit`, and check the provider's
-usage meter because team lookup requests may consume the object allowance.
-The trial returns at most one team object and one event per league per run and
-logs whether DraftKings moneyline, spread, game-total, and each team-total
-market is present for games within the next 14 days. The CFB test also requires
-the CBB team to be verified first. The workflow has no scheduled runs and must
-be published before it can be run on GitHub. The existing all-team CBB Odds
-API refresh remains in place during this trial.
+### College SportsGameOdds
+
+The **Update College SportsGameOdds** workflow runs daily at 12:15 UTC and
+can also be run manually, including through **Run All Betting Updates**. It
+uses `SPORTSGAMEODDS_API_KEY` and supplements the existing ESPN and Odds API
+feeds with available DraftKings moneylines, spreads, game totals, and team
+totals for the next 14 days. Missing markets fall back independently to the
+existing feeds, then to implied team totals when possible. The existing CBB
+Odds API refresh still requests all available games.
+
+CBB SportsGameOdds requests are filtered to verified teams in the ACC,
+Atlantic 10, Big Ten, Big 12, and SEC; an event may include an opponent from
+another conference. Team IDs are discovered from provider metadata and
+matched to published conference membership. Unmatched teams are skipped and
+reported in the workflow logs. Discovery is repeated when the eligible roster
+changes. If the monthly budget runs out during discovery, it resumes in the
+next UTC month. The old manual college coverage test workflow has been retired
+so it cannot bypass this budget.
+
+The workflow requests at most 10 CFB and 20 CBB events per UTC day across
+scheduled and manual runs. Each sport has a separate 500-object UTC calendar
+month budget, including CBB metadata, and every response counts at least one
+object. Before each request the maximum possible usage is committed and
+pushed to `main`; failures and interruptions retain that conservative
+reservation. Because GitHub Actions cannot guarantee a cancelled run finishes
+cleanup, unused reserved objects may remain charged to the local budget.
+Caps can leave some games without SportsGameOdds data; earlier saved lines can
+remain until their scheduled games leave the published schedule and may be
+stale. Existing providers remain independent fallbacks.
+
+These are local workflow budgets, not the provider's account-wide usage meter.
+Other programs using the key, including the NFL workflow or standalone probe,
+consume the same 2,500-object free-plan allowance and are not included in the
+college counters. The provider's billing reset may differ from the UTC
+calendar month. Check the SportsGameOdds account usage before relying on
+remaining credits.
 JSON exporters
 stop with an error before writing any file larger than 90 MiB, below GitHub's
 100 MB per-file limit.

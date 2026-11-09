@@ -598,6 +598,8 @@ async function loadCurrentView() {
       let bettingLinesError = null;
       let sportsGameOddsTeamTotals = new Map();
       let cfbTeamTotals = new Map();
+      let collegeOdds = new Map();
+      let collegeOddsError = null;
       let teamTotalsError = null;
       try {
         bettingLines = await fetchBettingLines(league);
@@ -618,6 +620,12 @@ async function loadCurrentView() {
         } catch (error) {
           console.error(error);
           teamTotalsError = error;
+        }
+        try {
+          collegeOdds = await fetchCollegeSportsGameOdds(league);
+        } catch (error) {
+          console.error(error);
+          collegeOddsError = error;
         }
       }
       if (
@@ -650,7 +658,26 @@ async function loadCurrentView() {
       }
 
       metrics = buildFuturesMetrics(
-        futures.games.filter(cfbGameMatchesFilter),
+        futures.games.filter(cfbGameMatchesFilter).map((game) => {
+          const supplemental = collegeOdds.get(String(game.event_id));
+          if (!supplemental) {
+            return game;
+          }
+          const base = bettingLines.get(String(game.event_id)) ??
+            bettingLines.get(`${canonicalTeamCode(game.away_team)}@${canonicalTeamCode(game.home_team)}`);
+          bettingLines.set(String(game.event_id), mergeAvailableOdds(base, {
+            away_moneyline_open: supplemental.away_moneyline,
+            home_moneyline_open: supplemental.home_moneyline,
+            away_spread_close_line: supplemental.away_spread,
+            home_spread_close_line: supplemental.home_spread,
+            total_line: supplemental.total_line,
+          }));
+          cfbTeamTotals.set(String(game.event_id), mergeAvailableOdds(
+            cfbTeamTotals.get(String(game.event_id)),
+            { away_team_total: supplemental.away_team_total, home_team_total: supplemental.home_team_total }
+          ));
+          return game;
+        }),
         seasonMetrics.rows,
         bettingLines,
         sportsGameOddsTeamTotals,
@@ -659,14 +686,14 @@ async function loadCurrentView() {
       renderTable();
       const teamTotalsErrorMessage = teamTotalsError
         ? league === "CFB"
-          ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using implied totals.`
+          ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using other available lines and implied totals.`
           : ` SportsGameOdds team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
         : "";
       const impliedNote = league === "CFB"
         ? " * indicates an implied total and its corresponding average difference."
         : "";
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${impliedNote}`
+        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;
       return;
     }

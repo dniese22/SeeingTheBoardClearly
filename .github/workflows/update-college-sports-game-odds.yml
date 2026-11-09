@@ -1,0 +1,53 @@
+name: Update College SportsGameOdds
+
+on:
+  schedule:
+    - cron: "15 12 * * *"
+  workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      checkout_ref:
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generated-site-data
+  cancel-in-progress: false
+
+jobs:
+  update-college-odds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on the main branch to preserve the shared budget."
+          exit 1
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: ${{ inputs.checkout_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install polars requests
+      - name: Configure publishing identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      - name: Refresh bounded college odds
+        id: refresh
+        env:
+          SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
+          COLLEGE_SGO_PERSIST_BUDGET: "1"
+        run: python college_sports_game_odds.py
+      - name: Publish completed college odds
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
+          git add static/data/cfb/sports-game-odds.json static/data/mbb/sports-game-odds.json
+          git diff --cached --quiet || git commit -m "Update college SportsGameOdds [automated]"
+          git push

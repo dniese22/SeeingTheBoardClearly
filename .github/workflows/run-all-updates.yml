@@ -69,7 +69,15 @@ jobs:
       checkout_ref: main
     secrets: inherit
 
-  deploy:
+  college-sports-game-odds:
     needs: [validate, cbb-schedule]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-college-sports-game-odds.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  deploy:
+    needs: [validate, college-sports-game-odds]
     if: always() && !cancelled() && needs.validate.result == 'success'
     uses: ./.github/workflows/static.yml
