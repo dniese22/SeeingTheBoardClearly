@@ -193,6 +193,23 @@ retained for matched upcoming games until refreshed; they can be stale.
 DraftKings market availability and account access are not guaranteed. If the
 team-total refresh fails, the workflow reports the failure while preserving
 the prior team-total file and publishing the ESPN lines.
+
+The manual **Test College SportsGameOdds Coverage** workflow tests, without
+publishing or changing existing odds, at most one CFB event and one CBB event
+for an ACC, Big Ten, Big 12, SEC, or Atlantic 10 team. It requires the
+`SPORTSGAMEODDS_API_KEY` secret and a SportsGameOdds `teamID` for the CBB team;
+it verifies that team against the published conference metadata before
+requesting CBB odds. The provider's
+[teams endpoint](https://sportsgameodds.com/docs/endpoints/getTeams) or
+[API explorer](https://sportsgameodds.com/docs/reference) can be used to find
+team IDs; use `leagueID=NCAAB` and a small `limit`, and check the provider's
+usage meter because team lookup requests may consume the object allowance.
+The trial returns at most one team object and one event per league per run and
+logs whether DraftKings moneyline, spread, game-total, and each team-total
+market is present for games within the next 14 days. The CFB test also requires
+the CBB team to be verified first. The workflow has no scheduled runs and must
+be published before it can be run on GitHub. The existing all-team CBB Odds
+API refresh remains in place during this trial.
 JSON exporters
 stop with an error before writing any file larger than 90 MiB, below GitHub's
 100 MB per-file limit.
