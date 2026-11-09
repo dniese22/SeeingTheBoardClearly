@@ -1,8 +1,10 @@
 """Export scoped NCAA Division I men's basketball score history."""
 
+import argparse
 import json
 import logging
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
@@ -163,6 +165,7 @@ def _payload(
         )
 
     games_by_team: dict[tuple[int, int], list[dict]] = defaultdict(list)
+    season_records: dict[tuple[int, int], list[int]] = defaultdict(lambda: [0, 0])
     names_by_team = {}
     odds_by_game = odds_by_game or {}
     for game in schedules.to_dicts():
@@ -183,6 +186,14 @@ def _payload(
         away_score = _integer(game.get("away_score"))
         if home_score is None or away_score is None:
             continue
+        if home_id is not None:
+            record = season_records[(season, home_id)]
+            record[0] += home_score > away_score
+            record[1] += home_score < away_score
+        if away_id is not None:
+            record = season_records[(season, away_id)]
+            record[0] += away_score > home_score
+            record[1] += away_score < home_score
         line = odds_by_game.get(str(game.get("game_id")), {})
         home_spread = line.get("home_spread")
         total_line = line.get("total_line")
@@ -198,11 +209,11 @@ def _payload(
         }
         if home_id in scoped_ids:
             games_by_team[(season, home_id)].append(
-                {**game_result, "team_side": "home"}
+                {**game_result, "team_side": "home", "opponent_id": away_id}
             )
         if away_id in scoped_ids:
             games_by_team[(season, away_id)].append(
-                {**game_result, "team_side": "away"}
+                {**game_result, "team_side": "away", "opponent_id": home_id}
             )
 
     max_games = max((len(games) for games in games_by_team.values()), default=0)
@@ -219,6 +230,17 @@ def _payload(
             if last_n is not None:
                 games = games[-last_n:]
             metrics = _performance_metrics(games)
+            opponent_records = [
+                season_records[(season, game["opponent_id"])]
+                for game in games
+                if (season, game["opponent_id"]) in season_records
+            ]
+            metrics["opponent_wins"] = (
+                sum(record[0] for record in opponent_records) if opponent_records else None
+            )
+            metrics["opponent_losses"] = (
+                sum(record[1] for record in opponent_records) if opponent_records else None
+            )
             for side in ("home", "away"):
                 side_metrics = _performance_metrics(
                     [game for game in games if game["team_side"] == side]
@@ -341,6 +363,78 @@ def _read_odds_cache() -> dict[str, dict]:
     return payload["history"]
 
 
+def _upcoming_schedule(
+    schedules: pl.DataFrame, team_ids: set[int], now: datetime
+) -> dict:
+    if now.tzinfo is None:
+        raise ValueError("MBB schedule export time must include a timezone.")
+    now = now.astimezone(timezone.utc)
+    required = {
+        "season", "game_id", "start_date", "home_id", "away_id",
+        "home_display_name", "away_display_name", "status_type_completed",
+    }
+    missing = required.difference(schedules.columns)
+    if missing:
+        raise ValueError("MBB schedule is missing fields: " + ", ".join(sorted(missing)))
+    games = {}
+    for row in schedules.to_dicts():
+        if _integer(row.get("season")) != DAYTON_SCHEDULE_SEASON or row.get("status_type_completed"):
+            continue
+        home_id = _integer(row.get("home_id"))
+        away_id = _integer(row.get("away_id"))
+        if home_id not in team_ids and away_id not in team_ids:
+            continue
+        game_id = _integer(row.get("game_id"))
+        try:
+            start = datetime.fromisoformat(str(row["start_date"]).replace("Z", "+00:00"))
+            if start.tzinfo is None:
+                raise ValueError("Missing timezone")
+            start = start.astimezone(timezone.utc)
+        except (ValueError, TypeError):
+            logger.warning("Skipping MBB game %s with invalid start time.", game_id)
+            continue
+        if start <= now:
+            continue
+        home = row.get("home_display_name")
+        away = row.get("away_display_name")
+        if game_id is None or home_id is None or away_id is None or not home or not away:
+            logger.warning("Skipping MBB game %s with missing team details.", game_id)
+            continue
+        game = {
+            "game_id": game_id,
+            "commence_time": start.isoformat(),
+            "home_team_id": home_id,
+            "away_team_id": away_id,
+            "home_team": str(home),
+            "away_team": str(away),
+        }
+        if game_id in games and games[game_id] != game:
+            raise ValueError(f"Conflicting MBB schedule entries for game {game_id}.")
+        games[game_id] = game
+    return {
+        "source": "SportsDataverse",
+        "season": DAYTON_SCHEDULE_SEASON,
+        "generated_at": now.isoformat(),
+        "games": sorted(games.values(), key=lambda game: (game["commence_time"], game["game_id"])),
+    }
+
+
+def export_mbb_schedule(
+    schedules: pl.DataFrame | None = None,
+    team_metadata: dict[int, dict] | None = None,
+    now: datetime | None = None,
+) -> None:
+    schedules = schedules if schedules is not None else _load_schedules()
+    team_metadata = team_metadata if team_metadata is not None else _load_team_metadata()
+    team_ids_by_season, _ = _team_scope(team_metadata)
+    schedule = _upcoming_schedule(
+        schedules, team_ids_by_season[DAYTON_SCHEDULE_SEASON],
+        now if now is not None else datetime.now(timezone.utc),
+    )
+    _write_json(OUTPUT_DIR / "schedule.json", schedule)
+    logger.info("Exported %s upcoming MBB schedule games.", len(schedule["games"]))
+
+
 def export_mbb_data(
     schedules: pl.DataFrame | None = None, odds_payload: dict | None = None,
     team_metadata: dict[int, dict] | None = None,
@@ -361,6 +455,7 @@ def export_mbb_data(
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_json(OUTPUT_DIR / "seasons.json", seasons)
+    export_mbb_schedule(schedules, team_metadata)
     for path in OUTPUT_DIR.iterdir():
         if (
             path.is_dir()
@@ -405,8 +500,14 @@ def export_mbb_data(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--schedule-only", action="store_true", help="Export upcoming matchups without refreshing odds or statistics.")
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    export_mbb_data()
+    if args.schedule_only:
+        export_mbb_schedule()
+    else:
+        export_mbb_data()
 
 
 if __name__ == "__main__":

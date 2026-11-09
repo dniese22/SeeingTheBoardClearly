@@ -115,6 +115,12 @@ const EXCLUDED_METRIC_KEYS = new Set([
   "home_avg_points_against",
   "away_avg_points_for",
   "away_avg_points_against",
+  "scoring_off_rank",
+  "scoring_def_rank",
+  "home_scoring_off_rank",
+  "home_scoring_def_rank",
+  "away_scoring_off_rank",
+  "away_scoring_def_rank",
   "away_team",
   "home_team",
   "winning_team_tie",
@@ -332,6 +338,7 @@ function getTableColumns() {
     };
     columns.push(...metricColumns.slice(0, 3));
     columns.push(averagePointsColumn);
+    columns.push({ key: "scoring_rank_off_def", label: "Scoring Rank Off/Def", type: "metric" });
     columns.push(...metricColumns.slice(3));
   } else {
     columns.push(...metricColumns);
@@ -342,6 +349,7 @@ function getTableColumns() {
       label: "Avg Points For/Against",
       type: "metric",
     });
+    columns.push({ key: "scoring_rank_off_def", label: "Scoring Rank Off/Def", type: "metric" });
   }
   if (currentView !== "futures") {
     columns.push({
@@ -590,16 +598,16 @@ async function loadCurrentView() {
   try {
     if (view === "futures") {
       statusEl.textContent = "Loading betting futures...";
+      if (league === "MBB") {
+        await loadMbbFutures(version, view, league);
+        return;
+      }
       const futures = await fetchFutures(league);
       if (
         version !== requestVersion ||
         currentView !== view ||
         currentLeague !== league
       ) {
-        return;
-      }
-      if (league === "MBB") {
-        await loadMbbFutures(futures, version, view, league);
         return;
       }
       let bettingLines = new Map();
@@ -709,7 +717,7 @@ async function loadCurrentView() {
     ) {
       return;
     }
-    const historyRows = league === "MBB" ? addMbbScoringRanks(result.rows) : result.rows;
+    const historyRows = addScoringRanks(result.rows);
     metrics = team
       ? historyRows
           .filter((row) => getTeamName(row) === team)
@@ -897,7 +905,7 @@ async function initializeLeagueData(league) {
       loadCurrentView();
       return;
     }
-    const historyRows = league === "MBB" ? addMbbScoringRanks(latest.rows) : latest.rows;
+    const historyRows = addScoringRanks(latest.rows);
     metrics = historyRows.filter(teamMatchesFilter);
     renderTable();
     statusEl.textContent =

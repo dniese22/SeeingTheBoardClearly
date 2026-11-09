@@ -377,11 +377,13 @@ h1 {
 }
 
 #metricsTable.cfb-history [data-column-key="team_name"] .cell-content,
-#metricsTable.mbb-history [data-column-key="team_name"] .cell-content {
+#metricsTable.mbb-history [data-column-key="team_name"] .cell-content,
+#metricsTable.mbb-history [data-column-key="conference"] .cell-content {
   white-space: pre-line;
 }
 
 #metricsTable.mbb-history [data-column-key="team_name"] .cell-content,
+#metricsTable.mbb-history td[data-column-key="conference"] .cell-content,
 #metricsTable.cfb-futures td[data-column-key="team_score_totals"] .cell-content,
 #metricsTable.mbb-futures td .cell-content {
   display: block;

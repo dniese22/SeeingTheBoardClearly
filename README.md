@@ -67,8 +67,10 @@ Team column is sized to the wider word.
 The site also has a men's NCAA Division I basketball tab. SportsDataverse
 schedule data provides 2026-27 final scores for Division I teams. The MBB
 Teams filter defaults to the current AP Top 25 and can select all teams or
-any conference. MBB History shows each team's current AP rank, or a dash if
-unranked. In Futures, a game appears when either team matches the filter.
+any conference. MBB History shows each team's conference and current AP rank,
+or a dash when unavailable. Common conference names are abbreviated; other
+names wrap one word per line. In Futures, the filter selects teams whose next
+games appear.
 Conference membership and AP rankings are refreshed with the basketball
 exports; rankings come from the current-season ESPN AP poll.
 
@@ -86,9 +88,33 @@ Scoring Rank Off/Def ranks all Division I teams by average points scored
 window and Overall/Home/Away split. Ties share a rank and skip the subsequent
 positions; teams without games in the selected split show a dash. These are
 unadjusted scoring ranks, not KenPom efficiency rankings.
+NFL and CFB History also show Scoring Rank Off/Def immediately after average
+points. Rankings use the same scoring, ties, Previous Games window, and
+Overall/Home/Away rules. NFL ranks its available NFL teams; CFB ranks the
+available Power 4 and AP Top 25 teams in the data, not all FBS teams. A dash
+indicates no available average for that split. Rankings are calculated per
+season before team or conference filters are applied.
+The rightmost History column sums each opponent's full-season win-loss record
+for every matchup in the selected Previous Games window, counting repeat
+opponents once per game. Like NFL and CFB, this column remains overall when
+Home or Away is selected. Records for non-Division I opponents may be
+incomplete because they use only games present in the MBB schedule feed;
+teams with no available opponent records show a dash.
 
-MBB Futures follows the CFB Futures calculations and columns, using upcoming
-DraftKings moneylines, spreads, and totals. Win selects the team with the higher
+MBB Futures shows the next scheduled matchup for each Division I team,
+deduplicating games that are next for both teams. The existing AP Top 25,
+conference, and all-team filters select whose next games appear; AP Top 25
+remains the default. The
+schedule comes from SportsDataverse independently of betting-line availability.
+Games that have started are excluded, and the next eligible matchup is selected
+from the published schedule when the table loads. The independent **Update Men's
+Basketball Schedule** workflow refreshes it at 04:00, 10:00, 16:00, and 22:00 UTC and can also
+be run manually without an odds API key. The daily data and MBB odds workflows
+also refresh the schedule when they succeed.
+
+MBB Futures follows the CFB Futures calculations and columns, using available
+DraftKings moneylines, spreads, and totals. A missing betting line shows a dash
+without removing the matchup. Win selects the team with the higher
 historical win percentage; Cover ATS selects the higher scoring differential.
 Over shows both teams' records or their average over percentage. When
 DraftKings team-total lines are available, MBB uses them and marks any
@@ -141,7 +167,7 @@ account. The free plan does not supply historical team-total backfill.
 The score exporter also runs with the daily data workflow. Basketball JSON is
 published under `static/data/mbb/`. Each season and Previous Games window has
 a small manifest and numbered team-statistics parts capped at 128 KiB each;
-the browser loads and combines the parts. The separate odds cache and other
+the browser loads and combines the parts. The separate schedule, odds cache, and other
 JSON files retain the 90 MiB per-file safety check.
 
 CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.

@@ -1,0 +1,34 @@
+name: Update Men's Basketball Schedule
+
+on:
+  schedule:
+    - cron: "0 4,10,16,22 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: generated-site-data
+  cancel-in-progress: false
+
+jobs:
+  update-mbb-schedule:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install polars
+          pip install --pre sportsdataverse
+      - name: Refresh schedule
+        run: python mbb_data.py --schedule-only
+      - name: Publish schedule
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add static/data/mbb/schedule.json
+          git diff --cached --quiet || git commit -m "Update men's basketball schedule [automated]"
+          git push

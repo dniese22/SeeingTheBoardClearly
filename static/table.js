@@ -281,6 +281,9 @@ function getDisplayValue(row, column) {
     }
     return teamName;
   }
+  if (column.type === "conference" && currentLeague === "MBB") {
+    return formatMbbConference(row.conference);
+  }
   if (column.key === "avg_points_for_against") {
     const pointsFor = getMetricValue(row, "avg_points_for");
     const pointsAgainst = getMetricValue(row, "avg_points_against");
@@ -388,8 +391,10 @@ function getMetricValue(row, key) {
       "point_diff",
       "avg_points_for",
       "avg_points_against",
+      "scoring_off_rank",
+      "scoring_def_rank",
     ].concat(currentLeague === "MBB"
-      ? ["ats_line_diff", "scoring_off_rank", "scoring_def_rank"]
+      ? ["ats_line_diff"]
       : []).includes(key)
   ) {
     return row[`${teamLocation}_${key}`];
@@ -498,7 +503,8 @@ function renderTable() {
     if (
       (currentLeague === "CFB" || currentLeague === "MBB") &&
       currentView !== "futures" &&
-      column.type === "team"
+      (column.type === "team" ||
+        (currentLeague === "MBB" && column.type === "conference"))
     ) {
       const widestTeamWord = Math.max(
         0,
@@ -508,7 +514,11 @@ function renderTable() {
             .map((line) => measuringContext.measureText(line).width)
         )
       );
-      return Math.max(headingWidth, Math.ceil(widestTeamWord + 24));
+      return Math.max(
+        column.type === "conference" ? 112 : 0,
+        headingWidth,
+        Math.ceil(widestTeamWord + 24)
+      );
     }
     if (index === 0 && (column.type === "team" || column.type === "matchup")) {
       if (column.type === "matchup" && (narrowTableViewport.matches || currentLeague === "MBB")) {

@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,9 +13,11 @@ from mbb_data import (
     _load_team_metadata,
     _payload,
     _team_scope,
+    _upcoming_schedule,
     _write_json,
     _write_metrics_parts,
     export_mbb_data,
+    export_mbb_schedule,
 )
 
 DAYTON_TEAM_ID = 2168
@@ -250,6 +253,41 @@ class MbbDataTests(unittest.TestCase):
         self.assertIsNone(duke["over_pct"])
         self.assertIsNone(duke["ats_pct"])
 
+    def test_opponent_records_use_full_season_and_count_repeat_matchups(self):
+        schedules = pl.DataFrame([
+            game(DAYTON_SCHEDULE_SEASON, 1, "2026-11-01", 150, "Duke", 2, 80,
+                 2168, "Dayton", 3, 70),
+            game(DAYTON_SCHEDULE_SEASON, 2, "2026-11-02", 2168, "Dayton", 3, 75,
+                 150, "Duke", 2, 65),
+            game(DAYTON_SCHEDULE_SEASON, 3, "2026-11-03", 150, "Duke", 2, 85,
+                 400, "Scheduled Opponent", 99, 60),
+            game(DAYTON_SCHEDULE_SEASON, 4, "2026-11-04", 2168, "Dayton", 3, 90,
+                 400, "Scheduled Opponent", 99, 60),
+            game(DAYTON_SCHEDULE_SEASON, 5, "2026-11-05", 150, "Duke", 2, 0,
+                 2168, "Dayton", 3, 0, completed=False),
+        ])
+        ids, names = _team_scope(self.teams)
+        full = _payload(schedules, ids, names)
+        recent = _payload(schedules, ids, names, last_n=2)
+        duke = next(row for row in full["rows"] if row["team_id"] == 150)
+        duke_recent = next(row for row in recent["rows"] if row["team_id"] == 150)
+        self.assertEqual((duke["opponent_wins"], duke["opponent_losses"]), (4, 4))
+        self.assertEqual((duke_recent["opponent_wins"], duke_recent["opponent_losses"]), (2, 3))
+        missing = next(row for row in full["rows"] if row["team_id"] == 902)
+        self.assertIsNone(missing["opponent_wins"])
+        self.assertIsNone(missing["opponent_losses"])
+
+    def test_non_division_one_opponent_uses_available_schedule_results(self):
+        schedules = pl.DataFrame([
+            game(DAYTON_SCHEDULE_SEASON, 1, "2026-11-01", 150, "Duke", 2, 80,
+                 999, "Non Division I", 99, 70),
+            game(DAYTON_SCHEDULE_SEASON, 2, "2026-11-02", 999, "Non Division I", 99, 90,
+                 2168, "Dayton", 3, 70),
+        ])
+        ids, names = _team_scope(self.teams)
+        duke = next(row for row in _payload(schedules, ids, names)["rows"] if row["team_id"] == 150)
+        self.assertEqual((duke["opponent_wins"], duke["opponent_losses"]), (1, 1))
+
     def test_export_removes_previous_seasons_and_stale_windows(self):
         with tempfile.TemporaryDirectory() as directory:
             output_dir = Path(directory) / "mbb"
@@ -291,6 +329,51 @@ class MbbDataTests(unittest.TestCase):
                 (output_dir / "2027" / part).read_text(encoding="utf-8")
             )]
             self.assertEqual(next(row for row in window_rows if row["team_id"] == 150)["ap_rank"], 2)
+
+    def test_schedule_exports_all_upcoming_games_and_deduplicates(self):
+        source = [
+            game(DAYTON_SCHEDULE_SEASON, 10, "2026-11-09", 150, "Duke", 2, 0,
+                 2168, "Dayton", 3, 0, completed=False),
+            game(DAYTON_SCHEDULE_SEASON, 11, "2026-11-10", 150, "Duke", 2, 0,
+                 999, "Non Division I", 99, 0, completed=False),
+            game(DAYTON_SCHEDULE_SEASON, 12, "2026-11-06", 150, "Duke", 2, 0,
+                 2168, "Dayton", 3, 0, completed=False),
+            game(DAYTON_SCHEDULE_SEASON, 13, "2026-11-12", 150, "Duke", 2, 80,
+                 2168, "Dayton", 3, 70, completed=True),
+            game(DAYTON_SCHEDULE_SEASON, 14, "2026-11-12", 998, "Other", 2, 0,
+                 999, "Other Two", 3, 0, completed=False),
+        ]
+        result = _upcoming_schedule(
+            pl.DataFrame([*source, source[0]]),
+            {150, 2168},
+            datetime(2026, 11, 8, tzinfo=timezone.utc),
+        )
+        self.assertEqual([item["game_id"] for item in result["games"]], [10, 11])
+        self.assertEqual(result["games"][0]["home_team"], "Duke")
+        self.assertEqual(result["games"][1]["away_team_id"], 999)
+
+    def test_conflicting_schedule_game_ids_fail(self):
+        first = game(DAYTON_SCHEDULE_SEASON, 10, "2026-11-09", 150, "Duke", 2, 0,
+                     2168, "Dayton", 3, 0, completed=False)
+        second = {**first, "home_display_name": "Different Team"}
+        with self.assertRaisesRegex(ValueError, "Conflicting MBB schedule"):
+            _upcoming_schedule(
+                pl.DataFrame([first, second]), {150, 2168},
+                datetime(2026, 11, 8, tzinfo=timezone.utc),
+            )
+
+    def test_schedule_only_export_needs_no_odds_or_rankings(self):
+        future = game(DAYTON_SCHEDULE_SEASON, 10, "2026-11-09", 150, "Duke", 2, 0,
+                      2168, "Dayton", 3, 0, completed=False)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("mbb_data.OUTPUT_DIR", Path(directory)):
+                export_mbb_schedule(
+                    pl.DataFrame([future]), self.teams,
+                    datetime(2026, 11, 8, tzinfo=timezone.utc),
+                )
+            result = json.loads((Path(directory) / "schedule.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["source"], "SportsDataverse")
+            self.assertEqual([item["game_id"] for item in result["games"]], [10])
 
     def test_metrics_parts_preserve_rows_and_byte_limit(self):
         payload = {"maxGames": 4, "rows": [

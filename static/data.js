@@ -198,6 +198,39 @@ function calculateAverageDifference(minuend, subtrahend) {
   return first - second;
 }
 
+function addScoringRanks(rows) {
+  const rankedRows = rows.map((row) => ({ ...row }));
+  const seasons = new Map();
+  rankedRows.forEach((row) => {
+    if (!seasons.has(row.season)) {
+      seasons.set(row.season, []);
+    }
+    seasons.get(row.season).push(row);
+  });
+  seasons.forEach((seasonRows) => {
+    for (const prefix of ["", "home_", "away_"]) {
+      for (const [metric, rankKey, direction] of [
+        ["avg_points_for", "scoring_off_rank", -1],
+        ["avg_points_against", "scoring_def_rank", 1],
+      ]) {
+        const key = `${prefix}${metric}`;
+        const rankField = `${prefix}${rankKey}`;
+        const eligible = seasonRows.filter((row) =>
+          row[key] !== null && row[key] !== undefined && row[key] !== "" &&
+          Number.isFinite(Number(row[key]))
+        );
+        eligible.sort((a, b) => direction * (Number(a[key]) - Number(b[key])));
+        eligible.forEach((row, index) => {
+          row[rankField] = index > 0 && Number(row[key]) === Number(eligible[index - 1][key])
+            ? eligible[index - 1][rankField]
+            : index + 1;
+        });
+      }
+    }
+  });
+  return rankedRows;
+}
+
 function calculateImpliedVsAverage(impliedTotal, averagePointsFor) {
   const average = Number(averagePointsFor);
   if (

@@ -19,7 +19,33 @@ function getMbbHistoryColumns() {
     { key: "avg_points_for_against", label: "Avg Points For/Against", type: "metric" },
     { key: "scoring_rank_off_def", label: "Scoring Rank Off/Def", type: "metric" },
     { key: "ap_rank", label: "Current AP Rank", type: "metric" },
+    { key: "conference", label: "Conference", type: "conference" },
+    { key: "opponents_record", label: "Overall Record of Opponents", type: "record" },
   ];
+}
+
+function formatMbbConference(value) {
+  if (typeof value !== "string" || !value.trim()) {
+    return "—";
+  }
+  const name = value.trim().replace(/\s+/g, " ");
+  const abbreviations = {
+    "American Conference": "AAC",
+    "Atlantic 10 Conference": "A-10",
+    "Atlantic Coast Conference": "ACC",
+    "Conference USA": "C-USA",
+    "Metro Atlantic Athletic Conference": "MAAC",
+    "Mid-American Conference": "MAC",
+    "Mid-Eastern Athletic Conference": "MEAC",
+    "Missouri Valley Conference": "MVC",
+    "Mountain West Conference": "MW",
+    "Ohio Valley Conference": "OVC",
+    "Southeastern Conference": "SEC",
+    "Southern Conference": "SoCon",
+    "Southwestern Athletic Conference": "SWAC",
+    "West Coast Conference": "WCC",
+  };
+  return abbreviations[name] ?? name.split(" ").join("\n");
 }
 
 function mbbTeamMatchesFilter(row) {
@@ -32,13 +58,64 @@ function mbbTeamMatchesFilter(row) {
   return row.conference === mbbTeamFilterValue;
 }
 
-async function loadMbbFutures(futures, version, view, league) {
+function nextMbbMatchups(schedule, teamRows, now = Date.now()) {
+  const teams = new Set(teamRows.map((row) => String(row.team_id)));
+  const nextTeams = new Set();
+  const nextGames = [];
+  const games = [...schedule.games].sort((a, b) =>
+    Date.parse(a.commence_time) - Date.parse(b.commence_time) ||
+    String(a.game_id).localeCompare(String(b.game_id))
+  );
+  for (const game of games) {
+    if (Date.parse(game.commence_time) <= now) {
+      continue;
+    }
+    const ids = [String(game.away_team_id), String(game.home_team_id)];
+    if (!ids.some((id) => teams.has(id) && !nextTeams.has(id))) {
+      continue;
+    }
+    nextGames.push(game);
+    ids.forEach((id) => {
+      if (teams.has(id)) {
+        nextTeams.add(id);
+      }
+    });
+  }
+  return nextGames;
+}
+
+async function loadMbbFutures(version, view, league) {
+  const schedule = await fetchJSON("./data/mbb/schedule.json", { cache: "no-store" });
   if (
-    !["SportsGameOdds", "The Odds API"].includes(futures.source) ||
-    futures.bookmaker !== "DraftKings" ||
-    !Array.isArray(futures.games)
+    schedule.source !== "SportsDataverse" ||
+    !Array.isArray(schedule.games) ||
+    schedule.games.some((game) =>
+      !game || game.game_id == null || game.home_team_id == null ||
+      game.away_team_id == null || typeof game.home_team !== "string" ||
+      typeof game.away_team !== "string" ||
+      !Number.isFinite(Date.parse(game.commence_time))
+    ) ||
+    new Set(schedule.games.map((game) => String(game.game_id))).size !== schedule.games.length
   ) {
-    throw new Error("DraftKings men's basketball futures data is invalid.");
+    throw new Error("Men's basketball schedule data is invalid.");
+  }
+  let oddsByGame = new Map();
+  let oddsError = null;
+  try {
+    const futures = await fetchFutures(league);
+    if (
+      !["SportsGameOdds", "The Odds API"].includes(futures.source) ||
+      futures.bookmaker !== "DraftKings" ||
+      !Array.isArray(futures.games) ||
+      futures.games.some((game) => !game || game.game_id == null) ||
+      new Set(futures.games.map((game) => String(game.game_id))).size !== futures.games.length
+    ) {
+      throw new Error("DraftKings men's basketball futures data is invalid.");
+    }
+    oddsByGame = new Map(futures.games.map((game) => [String(game.game_id), game]));
+  } catch (error) {
+    console.error(error);
+    oddsError = error;
   }
   const latestSeason = seasons[seasons.length - 1];
   const full = await fetchMetrics(latestSeason, null, league);
@@ -54,33 +131,23 @@ async function loadMbbFutures(futures, version, view, league) {
     return;
   }
   metrics = buildFuturesMetrics(
-    futures.games.filter(mbbGameMatchesFilter),
+    nextMbbMatchups(schedule, seasonMetrics.rows.filter(mbbTeamMatchesFilter))
+      .map((game) => ({ ...oddsByGame.get(String(game.game_id)), ...game })),
     seasonMetrics.rows
   );
   renderTable();
   const impliedNote = mbbHasActualTeamTotals()
     ? " * indicates an implied total and its corresponding average difference."
     : "";
-  statusEl.textContent = metrics.length
-    ? `Loaded ${metrics.length} upcoming men's college basketball games with DraftKings lines${describeWindow(lastN)}.${impliedNote}`
-    : "No upcoming men's college basketball games with DraftKings odds match the selected filter.";
+  const oddsNote = oddsError ? ` DraftKings odds unavailable: ${oddsError.message}.` : "";
+  statusEl.textContent = (metrics.length
+    ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.`
+    : "No upcoming men's college basketball matchups match the selected filter.") +
+    impliedNote + oddsNote;
 }
 
 function mbbHasActualTeamTotals() {
   return currentLeague === "MBB" && hasActualTeamTotals();
-}
-
-function mbbGameMatchesFilter(game) {
-  if (mbbTeamFilterValue === "all") {
-    return true;
-  }
-  return ["away", "home"].some((side) => {
-    const id = game[`${side}_team_id`];
-    const row = latestTeamRows.find((team) =>
-      id != null ? String(team.team_id) === String(id) : getTeamName(team) === game[`${side}_team`]
-    );
-    return row && teamMatchesFilter(row);
-  });
 }
 
 function populateMbbTeamFilter(teamRows) {
@@ -110,37 +177,4 @@ function formatMbbRecord(row, metric, prefix = "") {
     return "—";
   }
   return `${wins}-${losses}${pushes ? `-${pushes}` : ""}`;
-}
-
-function addMbbScoringRanks(rows) {
-  const rankedRows = rows.map((row) => ({ ...row }));
-  const seasons = new Map();
-  rankedRows.forEach((row) => {
-    if (!seasons.has(row.season)) {
-      seasons.set(row.season, []);
-    }
-    seasons.get(row.season).push(row);
-  });
-  seasons.forEach((seasonRows) => {
-    for (const prefix of ["", "home_", "away_"]) {
-      for (const [metric, rankKey, direction] of [
-        ["avg_points_for", "scoring_off_rank", -1],
-        ["avg_points_against", "scoring_def_rank", 1],
-      ]) {
-        const key = `${prefix}${metric}`;
-        const rankField = `${prefix}${rankKey}`;
-        const eligible = seasonRows.filter((row) =>
-          row[key] !== null && row[key] !== undefined && row[key] !== "" &&
-          Number.isFinite(Number(row[key]))
-        );
-        eligible.sort((a, b) => direction * (Number(a[key]) - Number(b[key])));
-        eligible.forEach((row, index) => {
-          row[rankField] = index > 0 && Number(row[key]) === Number(eligible[index - 1][key])
-            ? eligible[index - 1][rankField]
-            : index + 1;
-        });
-      }
-    }
-  });
-  return rankedRows;
 }
