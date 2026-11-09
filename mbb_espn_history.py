@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from cbb_odds_scope import dayton_only, involves_dayton
 from mbb_data import DAYTON_SCHEDULE_SEASON, _load_schedules, _load_team_metadata, _team_scope, _write_json, export_mbb_data
 from mbb_odds import ODDS_PATH, _number, _scope_games
 from mbb_the_odds_api import SOURCE, _read_cache
@@ -67,13 +68,17 @@ def _fetch_game(game_id: str) -> dict:
     return _extract_closing_lines(response.json())
 
 
-def backfill(schedules, cache: dict, team_metadata: dict, retry_missing: bool = False) -> dict:
+def backfill(schedules, cache: dict, team_metadata: dict, retry_missing: bool = False, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    restricted = dayton_only(now)
     team_ids, _ = _team_scope(team_metadata)
     games = _scope_games(schedules, team_ids)
     history = {str(key): value.copy() for key, value in cache["history"].items()}
     candidates = []
     for game in games:
         if game.get("season") != DAYTON_SCHEDULE_SEASON or not game.get("status_type_completed"):
+            continue
+        if restricted and not involves_dayton(game):
             continue
         if game.get("game_id") is None:
             raise ValueError("Completed MBB game is missing its ESPN game ID.")
@@ -83,7 +88,7 @@ def backfill(schedules, cache: dict, team_metadata: dict, retry_missing: bool = 
         if missing and (retry_missing or not previous.get("espn_backfill_checked_at")):
             candidates.append((game_id, game))
     logger.info("Checking ESPN closing lines for %s completed games.", len(candidates))
-    fetched_at = datetime.now(timezone.utc).isoformat()
+    fetched_at = now.astimezone(timezone.utc).isoformat()
     with ThreadPoolExecutor(max_workers=3) as executor:
         results = executor.map(_fetch_game, [game_id for game_id, _ in candidates])
         for (game_id, game), lines in zip(candidates, results):

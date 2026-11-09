@@ -160,6 +160,19 @@ available pregame lines by game; after tipoff these become the historical
 lines used for Over and Cover ATS. They are snapshots, not guaranteed closing
 lines. Games without saved lines remain blank for those metrics.
 
+**November 2026 temporary scope:** CBB odds collection is restricted to
+games involving Dayton through November 30 UTC. The Odds API event list is
+used to identify Dayton games before requesting game lines and team totals
+by event ID; other teams' odds are not requested. ESPN closing-line backfills
+are also limited to Dayton games during this period, and CBB SportsGameOdds
+requests are paused, including the legacy standalone collector and probe.
+Previously saved historical odds and the all-team schedule remain available;
+the refreshed Odds API futures file contains only Dayton games. Previously
+saved supplemental SportsGameOdds data is not deleted. On December 1 UTC, the
+existing all-team Odds API and ESPN behavior and five-conference SportsGameOdds
+coverage resume automatically. The normal daily request caps continue to
+apply, including attempts already made that UTC day.
+
 The Odds API free plan does not include historical backfill. The daily
 **Update Betting Data** workflow separately checks ESPN's public game summary
 for DraftKings closing lines for completed games without captured lines.
@@ -219,17 +232,23 @@ can also be run manually, including through **Run All Betting Updates**. It
 uses `SPORTSGAMEODDS_API_KEY` and supplements the existing ESPN and Odds API
 feeds with available DraftKings moneylines, spreads, game totals, and team
 totals for the next 14 days. Missing markets fall back independently to the
-existing feeds, then to implied team totals when possible. The existing CBB
-Odds API refresh still requests all available games.
+existing feeds, then to implied team totals when possible. The CBB Odds API
+refresh requests all available games except during the November 2026 Dayton-only
+period described above.
 
 CBB SportsGameOdds requests are filtered to verified teams in the ACC,
 Atlantic 10, Big Ten, Big 12, and SEC; an event may include an opponent from
 another conference. Team IDs are discovered from provider metadata and
-matched to published conference membership. Unmatched teams are skipped and
+matched to published conference membership. Discovery pages can contain
+metadata for other conferences; only verified eligible IDs are sent in event
+requests, and returned events must include one of those IDs. Unmatched teams are skipped and
 reported in the workflow logs. Discovery is repeated when the eligible roster
-changes. If the monthly budget runs out during discovery, it resumes in the
-next UTC month. The old manual college coverage test workflow has been retired
-so it cannot bypass this budget.
+changes, retaining already verified IDs for unchanged teams. Discovery fetches
+at most one page of 25 objects per run and at most 100 objects per UTC month,
+within the existing CBB 500-object budget. Verified teams can receive event
+odds while discovery continues. If either budget runs out, discovery resumes
+when the UTC month changes. The old manual college coverage test workflow has
+been retired so it cannot bypass this budget.
 
 The workflow requests at most 10 CFB and 20 CBB events per UTC day across
 scheduled and manual runs. Each sport has a separate 500-object UTC calendar
@@ -299,6 +318,28 @@ workflow and is never published with the static site. Pages deploys the
 generated JSON after the workflow completes. The workflow also runs when its
 exporter or workflow definition changes on `main`, so new setup and exporter
 changes trigger an initial data fetch without waiting for the next daily run.
+
+**November 2026 temporary NFL provider:** The daily NFL team-total workflow
+uses `ODDS_API_KEY` and The Odds API instead of SportsGameOdds from November 1
+through November 30 UTC. It requests DraftKings moneylines, spreads and game
+totals once per UTC day, and team totals for up to 16 matching upcoming games per UTC day. A
+metadata-only event list allows team totals to be checked even if featured
+DraftKings markets are missing. Games without a prior
+team-total request are prioritized, then nearest kickoff. Manual runs share these daily counters and
+reuse that day's featured-odds snapshot; the free hourly ESPN game-line update
+continues and fills missing featured markets. The Odds API lines can therefore
+be up to a day old. On December 1 UTC the workflow automatically returns to
+SportsGameOdds team totals and ESPN game lines.
+
+The NFL requests can cost up to **19 Odds API credits per day** (3 for featured
+markets and 1 per team-total event), including up to 418 credits for November
+9–30 if run every day. Actual charges depend on returned markets. This is in
+addition to CFB, CBB, manual, and other usage of the same key; these independent
+limits do not enforce an account-wide Odds API allowance. Check the provider's
+remaining credits before running. The NFL workflow commits its daily attempts
+even after a normal refresh failure, but a cancelled or interrupted job may
+prevent that commit. Missing DraftKings markets remain unavailable, and a
+failed refresh retains the previously published file.
 
 The export covers games in the next 14 days. SportsGameOdds lists the free
 Amateur plan at 2,500 objects per month, 10 requests per minute, and a 10-minute

@@ -7,7 +7,7 @@ import requests
 from college_odds_probe import API_URL, CONFERENCES, TEAM_URL, _eligible_teams, _request, probe
 
 
-NOW = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
 
 
 class Response:

@@ -13,6 +13,7 @@ from pathlib import Path
 import polars as pl
 import requests
 
+from cbb_odds_scope import dayton_only
 from mbb_data import (
     DAYTON_SCHEDULE_SEASON,
     MIN_SEASON,
@@ -377,6 +378,8 @@ def refresh_odds(
     if now.tzinfo is None:
         raise ValueError("'now' must include timezone information.")
     now = now.astimezone(timezone.utc)
+    if dayton_only(now):
+        raise RuntimeError("The legacy CBB SportsGameOdds collector is paused during November 2026; use The Odds API for Dayton.")
     schedules = schedules if schedules is not None else _load_schedules()
     team_ids_by_season, _ = _team_scope(_load_team_metadata())
     scoped_games = _scope_games(schedules, team_ids_by_season)

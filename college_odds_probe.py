@@ -9,6 +9,7 @@ from pathlib import Path
 
 import requests
 
+from cbb_odds_scope import dayton_only
 from mbb_odds import UPCOMING_ODDS, _normalize_team_name
 from sports_game_odds import API_URL, TEAM_TOTAL_ODDS, _team_totals
 
@@ -111,6 +112,8 @@ def probe(api_key: str, team_id: str, session: requests.Session, now: datetime) 
         raise ValueError("SPORTSGAMEODDS_API_KEY is not set.")
     if now.tzinfo is None:
         raise ValueError("Probe time must have a timezone.")
+    if dayton_only(now):
+        raise RuntimeError("The college SportsGameOdds probe is paused during November 2026 Dayton-only collection.")
     name, conference = _verify_cbb_team(session, api_key, team_id)
     now = now.astimezone(timezone.utc)
     common = {

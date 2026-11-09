@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from cbb_odds_scope import dayton_only, involves_dayton
 from mbb_data import (
     DAYTON_SCHEDULE_SEASON,
     _load_schedules,
@@ -53,16 +54,21 @@ def _read_cache() -> dict:
     return payload
 
 
-def _request_odds(session: requests.Session, api_key: str) -> list[dict]:
+def _request_odds(session: requests.Session, api_key: str, event_ids: list[str] | None = None) -> list[dict]:
+    if event_ids is not None and not event_ids:
+        return []
+    params = {
+        "apiKey": api_key,
+        "bookmakers": BOOKMAKER,
+        "markets": "h2h,spreads,totals",
+        "oddsFormat": "american",
+    }
+    if event_ids is not None:
+        params["eventIds"] = ",".join(event_ids)
     try:
         response = session.get(
             API_URL,
-            params={
-                "apiKey": api_key,
-                "bookmakers": BOOKMAKER,
-                "markets": "h2h,spreads,totals",
-                "oddsFormat": "american",
-            },
+            params=params,
             timeout=30,
         )
     except requests.RequestException:
@@ -78,6 +84,8 @@ def _request_odds(session: requests.Session, api_key: str) -> list[dict]:
         raise ValueError("The Odds API returned invalid JSON.") from None
     if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
         raise ValueError("The Odds API returned an invalid events list.")
+    if event_ids is not None and any(event.get("id") not in event_ids for event in events):
+        raise ValueError("The Odds API returned an event outside the requested Dayton games.")
     logger.info(
         "The Odds API credits: remaining=%s, last request=%s.",
         response.headers.get("x-requests-remaining", "unknown"),
@@ -86,17 +94,57 @@ def _request_odds(session: requests.Session, api_key: str) -> list[dict]:
     return events
 
 
-def _extract_lines(event: dict, game: dict) -> dict | None:
+def _dayton_event_ids(session, api_key, aliases, index, now):
+    try:
+        response = session.get(EVENTS_URL, params={"apiKey": api_key}, timeout=30)
+    except requests.RequestException:
+        raise RuntimeError("The Odds API event list request failed due to a network error.") from None
+    if response.status_code != 200:
+        raise RuntimeError(f"The Odds API event list request failed with HTTP {response.status_code}.")
+    try:
+        events = response.json()
+    except ValueError:
+        raise ValueError("The Odds API event list returned invalid JSON.") from None
+    if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
+        raise ValueError("The Odds API returned an invalid event list.")
+    selected = {}
+    selected_games = set()
+    for event in events:
+        event_id, home, away = event.get("id"), event.get("home_team"), event.get("away_team")
+        if (not isinstance(event_id, str) or not event_id.isalnum()
+                or not isinstance(home, str) or not isinstance(away, str)):
+            raise ValueError("The Odds API event list contains an invalid event.")
+        start = _parse_datetime(event.get("commence_time"))
+        if start <= now:
+            continue
+        if not any(name.strip().casefold() in ("dayton", "dayton flyers") for name in (home, away)):
+            continue
+        match_input = {
+            "eventID": event_id, "status": {"startsAt": event["commence_time"]},
+            "teams": {"home": {"names": {"long": home}}, "away": {"names": {"long": away}}},
+        }
+        game = _match_schedule_game(match_input, aliases, index)
+        if (game and involves_dayton(game) and int(game["season"]) == DAYTON_SCHEDULE_SEASON
+                and not game.get("status_type_completed") and _game_start(game) > now):
+            if event_id in selected or str(game["game_id"]) in selected_games:
+                raise ValueError("The Odds API event list contains duplicate Dayton events.")
+            selected[event_id] = (event, str(game["game_id"]))
+            selected_games.add(str(game["game_id"]))
+    logger.info("Found %s upcoming Dayton events for odds collection.", len(selected))
+    return selected
+
+
+def _extract_lines(event: dict, game: dict, allow_missing_bookmaker: bool = False) -> dict | None:
     bookmakers = event.get("bookmakers")
     if not isinstance(bookmakers, list):
         raise ValueError("The Odds API event has invalid bookmakers.")
     selected = [book for book in bookmakers if isinstance(book, dict) and book.get("key") == BOOKMAKER]
-    if not selected:
+    if not selected and not allow_missing_bookmaker:
         return None
-    if len(selected) != 1 or not isinstance(selected[0].get("markets"), list):
+    if len(selected) > 1 or (selected and not isinstance(selected[0].get("markets"), list)):
         raise ValueError("The Odds API event has invalid DraftKings markets.")
     markets = {}
-    for market in selected[0]["markets"]:
+    for market in selected[0]["markets"] if selected else []:
         if not isinstance(market, dict) or not isinstance(market.get("outcomes"), list):
             raise ValueError("The Odds API event has an invalid market.")
         key = market.get("key")
@@ -203,7 +251,8 @@ def _update_team_totals(api_key: str, session: requests.Session, now: datetime, 
         state["attempted"] = []
 
     active_ids = {event["id"] for event, _ in candidates}
-    state["games"] = {key: value for key, value in state["games"].items() if key in active_ids}
+    if not dayton_only(now):
+        state["games"] = {key: value for key, value in state["games"].items() if key in active_ids}
     for event, lines in candidates:
         event_id = event["id"]
         if event_id not in state["attempted"] and len(state["attempted"]) < TEAM_TOTAL_DAILY_LIMIT:
@@ -263,8 +312,21 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
     futures = {}
     candidates = []
     unmatched = 0
-    events = _request_odds(session, api_key)
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    selected = _dayton_event_ids(session, api_key, aliases, index, now) if dayton_only(now) else None
+    events = _request_odds(session, api_key, list(selected) if selected is not None else None)
+    if selected is not None:
+        seen = set()
+        for event in events:
+            event_id = event["id"]
+            original, _ = selected[event_id]
+            if event_id in seen:
+                raise ValueError("The Odds API returned duplicate Dayton event IDs.")
+            if any(event.get(key) != original[key] for key in ("home_team", "away_team")):
+                raise ValueError("The Odds API returned mismatched Dayton event teams.")
+            seen.add(event_id)
+        events.extend({**original, "bookmakers": []} for event_id, (original, _) in selected.items()
+                      if event_id not in seen)
     for event in events:
         home, away = event.get("home_team"), event.get("away_team")
         if not isinstance(home, str) or not isinstance(away, str):
@@ -278,14 +340,18 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
             "teams": {"home": {"names": {"long": home}}, "away": {"names": {"long": away}}},
         }
         game = _match_schedule_game(match_input, aliases, index)
+        if selected is not None and (game is None or str(game["game_id"]) != selected[event["id"]][1]):
+            raise ValueError("The Odds API returned a Dayton event that does not match the selected schedule game.")
         if game is None:
             unmatched += 1
             continue
         if int(game["season"]) != DAYTON_SCHEDULE_SEASON or game.get("status_type_completed"):
             continue
+        if dayton_only(now) and not involves_dayton(game):
+            raise ValueError("The Odds API returned a non-Dayton game for a Dayton-only request.")
         if _game_start(game) <= now:
             continue
-        lines = _extract_lines(event, game)
+        lines = _extract_lines(event, game, allow_missing_bookmaker=selected is not None)
         if lines is None:
             continue
         game_id = str(game["game_id"])
@@ -305,12 +371,16 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
                 record[key] = value
                 record[f"{key}_captured_at"] = now.isoformat()
                 record[f"{key}_source"] = SOURCE
-        record["captured_at"] = now.isoformat()
-        history[game_id] = record
+        if any(value is not None for value in values.values()):
+            record["captured_at"] = now.isoformat()
+            history[game_id] = record
     if unmatched:
         logger.warning("Could not match %s upcoming odds events to the schedule.", unmatched)
     candidates.sort(key=lambda item: (_parse_datetime(item[0]["commence_time"]), item[1]["away_team"]))
     _update_team_totals(api_key, session, now, candidates)
+    if selected is not None:
+        futures = {game_id: lines for game_id, lines in futures.items()
+                   if any(lines.get(key) is not None for key in (*CAPTURED_FIELDS, "home_team_total", "away_team_total"))}
     return (
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(), "history": history},
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(),

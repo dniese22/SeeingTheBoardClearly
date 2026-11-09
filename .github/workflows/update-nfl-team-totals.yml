@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
+        id: checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.checkout_ref }}
@@ -37,17 +38,30 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: python -m pip install requests
+        run: python -m pip install nflreadpy polars requests
 
-      - name: Fetch NFL team score totals
+      - name: Fetch NFL odds and team score totals
+        id: refresh
         env:
           SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
-        run: python sports_game_odds.py
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          if [ "$(date -u +%Y-%m)" = "2026-11" ]; then
+            python nfl_the_odds_api.py
+          else
+            python sports_game_odds.py
+          fi
 
       - name: Publish updated NFL team totals
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add static/nflTeamTotals.json
+          if [ "${{ steps.refresh.outcome }}" = "success" ]; then
+            git add static/nflTeamTotals.json
+          fi
+          if [ -f static/data/nfl-odds-api-state.json ]; then
+            git add static/data/nfl-odds-api-state.json
+          fi
           git diff --cached --quiet || git commit -m "Update NFL team totals [automated]"
           git push

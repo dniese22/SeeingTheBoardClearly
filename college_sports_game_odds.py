@@ -10,6 +10,7 @@ from pathlib import Path
 
 import requests
 
+from cbb_odds_scope import dayton_only
 from cfb_team_totals import _team_matches
 from college_odds_probe import CONFERENCES, MBB_DATA, TEAM_URL
 from mbb_data import _write_json
@@ -24,6 +25,8 @@ OUTPUT = {
 }
 DAILY_LIMIT = {"CFB": 10, "CBB": 20}
 MONTHLY_LIMIT = 500
+CBB_DISCOVERY_MONTHLY_LIMIT = 100
+CBB_DISCOVERY_PAGE_LIMIT = 25
 logger = logging.getLogger(__name__)
 
 
@@ -90,33 +93,47 @@ def _state(now):
         entry = state["sports"].setdefault(sport, {
             "month": now.strftime("%Y-%m"), "used": 0, "day": now.date().isoformat(), "events": 0
         })
+        if sport == "CBB" and isinstance(entry, dict):
+            entry.setdefault("discovery_used", 0)
         if (not isinstance(entry, dict) or not isinstance(entry.get("month"), str)
                 or not isinstance(entry.get("day"), str)
                 or type(entry.get("used")) is not int or type(entry.get("events")) is not int
                 or not 0 <= entry["used"] <= MONTHLY_LIMIT
-                or not 0 <= entry["events"] <= DAILY_LIMIT[sport]):
+                or not 0 <= entry["events"] <= DAILY_LIMIT[sport]
+                or (sport == "CBB" and (
+                    type(entry["discovery_used"]) is not int
+                    or not 0 <= entry["discovery_used"] <= CBB_DISCOVERY_MONTHLY_LIMIT
+                    or entry["discovery_used"] > entry["used"]
+                ))):
             raise ValueError("Invalid college SportsGameOdds usage counters.")
         if entry["month"] > now.strftime("%Y-%m") or entry["day"] > now.date().isoformat():
             raise ValueError("College SportsGameOdds state is dated in the future.")
         if entry["month"] != now.strftime("%Y-%m"):
             entry["month"], entry["used"] = now.strftime("%Y-%m"), 0
+            if sport == "CBB":
+                entry["discovery_used"] = 0
         if entry["day"] != now.date().isoformat():
             entry["day"], entry["events"] = now.date().isoformat(), 0
     return state
 
 
-def _request(session, key, state, sport, url, params, *, events=False, persist=_publish_state):
+def _request(session, key, state, sport, url, params, *, events=False, discovery=False, persist=_publish_state):
     limit = params["limit"]
     entry = state["sports"][sport]
     if type(limit) is not int or limit < 1 or limit > MONTHLY_LIMIT - entry["used"]:
         raise ValueError("Request exceeds the college monthly object budget.")
     if events and limit > DAILY_LIMIT[sport] - entry["events"]:
         raise ValueError("Request exceeds the college daily event budget.")
+    if discovery and (sport != "CBB" or events or
+                      limit > CBB_DISCOVERY_MONTHLY_LIMIT - entry["discovery_used"]):
+        raise ValueError("Request exceeds the CBB team discovery budget.")
     # Reserve the maximum before sending the request, so failed or interrupted runs
     # cannot retry against an unrecorded allowance.
     entry["used"] += limit
     if events:
         entry["events"] += limit
+    if discovery:
+        entry["discovery_used"] += limit
     persist(state)
     try:
         response = session.get(url, headers={"x-api-key": key}, params=params, timeout=30)
@@ -139,6 +156,8 @@ def _request(session, key, state, sport, url, params, *, events=False, persist=_
     entry["used"] -= limit - max(1, len(data))
     if events:
         entry["events"] -= limit - len(data)
+    if discovery:
+        entry["discovery_used"] -= limit - max(1, len(data))
     persist(state)
     if payload.get("notice"):
         logger.warning("SportsGameOdds reports account coverage restrictions.")
@@ -183,20 +202,30 @@ def _eligible():
 def _discover(session, key, state, eligible, persist):
     roster = sorted(eligible.items())
     if state.get("roster") != [list(pair) for pair in roster]:
+        previous = state.get("roster", [])
+        if not isinstance(previous, list) or any(
+            not isinstance(pair, list) or len(pair) != 2 for pair in previous
+        ):
+            raise ValueError("Invalid saved CBB roster.")
+        unchanged = {team_id for name, team_id in roster if [name, team_id] in previous}
         state["roster"] = [list(pair) for pair in roster]
-        state["teams"] = {}
+        state["teams"] = {team_id: provider_id for team_id, provider_id in state["teams"].items()
+                          if team_id in unchanged}
         state["cursor"] = None
         state["teams_complete"] = False
         persist(state)
-    while not state["teams_complete"]:
-        remaining = MONTHLY_LIMIT - state["sports"]["CBB"]["used"]
+    if not state["teams_complete"]:
+        entry = state["sports"]["CBB"]
+        remaining = min(MONTHLY_LIMIT - entry["used"],
+                        CBB_DISCOVERY_MONTHLY_LIMIT - entry["discovery_used"])
         if not remaining:
-            logger.warning("CBB monthly budget exhausted during team discovery.")
+            logger.warning("CBB team discovery budget exhausted; using already verified teams.")
             return
-        params = {"leagueID": "NCAAB", "limit": min(100, remaining)}
+        params = {"leagueID": "NCAAB", "limit": min(CBB_DISCOVERY_PAGE_LIMIT, remaining)}
         if state["cursor"]:
             params["cursor"] = state["cursor"]
-        teams, cursor = _request(session, key, state, "CBB", TEAM_URL, params, persist=persist)
+        teams, cursor = _request(session, key, state, "CBB", TEAM_URL, params,
+                                 discovery=True, persist=persist)
         if cursor and (not teams or cursor == state["cursor"]):
             raise ValueError("SportsGameOdds team discovery cursor did not advance.")
         for team in teams:
@@ -214,11 +243,13 @@ def _discover(session, key, state, eligible, persist):
                     raise ValueError("Multiple SportsGameOdds teams match one CBB team.")
                 state["teams"][local_id] = team_id
         state["cursor"] = cursor
-        state["teams_complete"] = cursor is None
+        state["teams_complete"] = cursor is None or set(eligible.values()) <= set(state["teams"])
         persist(state)
     missing = set(eligible.values()) - set(state["teams"])
-    if missing:
+    if missing and state["teams_complete"]:
         logger.warning("Could not verify SportsGameOdds IDs for %s eligible CBB teams.", len(missing))
+    elif missing:
+        logger.info("CBB team discovery will continue; %s eligible teams remain unverified.", len(missing))
 
 
 def _offer(event, odd_id, field):
@@ -331,7 +362,9 @@ def _refresh_sport(sport, session, key, state, games, now, eligible_ids, persist
                 raise ValueError("SportsGameOdds returned an event from the wrong league.")
             game = _match(event, games, sport, eligible_ids, now)
             if not game:
-                logger.warning("Could not match SportsGameOdds %s event %s.", sport, event.get("eventID"))
+                logger.warning("Could not match SportsGameOdds %s event %s (%s at %s, %s).",
+                               sport, event.get("eventID"), _name(event, "away"),
+                               _name(event, "home"), event.get("status", {}).get("startsAt"))
                 continue
             game_id = str(game[id_key])
             if game_id in seen:
@@ -366,13 +399,16 @@ def main():
         except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
             logger.error("CFB SportsGameOdds refresh failed: %s", error)
             failures.append("CFB")
-        try:
-            _discover(session, key, state, eligible, _publish_state)
-            ids = {state["teams"][local] for local in eligible.values() if local in state["teams"]}
-            _refresh_sport("CBB", session, key, state, cbb["games"], now, ids, _publish_state)
-        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
-            logger.error("CBB SportsGameOdds refresh failed: %s", error)
-            failures.append("CBB")
+        if dayton_only(now):
+            logger.info("CBB SportsGameOdds requests paused during November Dayton-only collection.")
+        else:
+            try:
+                _discover(session, key, state, eligible, _publish_state)
+                ids = {state["teams"][local] for local in eligible.values() if local in state["teams"]}
+                _refresh_sport("CBB", session, key, state, cbb["games"], now, ids, _publish_state)
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+                logger.error("CBB SportsGameOdds refresh failed: %s", error)
+                failures.append("CBB")
     if failures:
         raise RuntimeError(f"College SportsGameOdds refresh failed for: {', '.join(failures)}.")
 

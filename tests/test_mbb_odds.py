@@ -55,6 +55,9 @@ def schedule_game(
 
 class MbbOddsTests(unittest.TestCase):
     def setUp(self):
+        scope_patcher = patch("mbb_odds.dayton_only", return_value=False)
+        scope_patcher.start()
+        self.addCleanup(scope_patcher.stop)
         metadata = {
             150: {"name": "Duke Blue Devils", "conference": "ACC"},
             2168: {"name": "Dayton Flyers", "conference": "Atlantic 10"},

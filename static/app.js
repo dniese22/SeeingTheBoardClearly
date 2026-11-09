@@ -659,6 +659,10 @@ async function loadCurrentView() {
 
       metrics = buildFuturesMetrics(
         futures.games.filter(cfbGameMatchesFilter).map((game) => {
+          if (league === "NFL") {
+            mergeNflBettingLines(game, bettingLines, sportsGameOddsTeamTotals);
+            return game;
+          }
           const supplemental = collegeOdds.get(String(game.event_id));
           if (!supplemental) {
             return game;
@@ -687,7 +691,7 @@ async function loadCurrentView() {
       const teamTotalsErrorMessage = teamTotalsError
         ? league === "CFB"
           ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using other available lines and implied totals.`
-          : ` SportsGameOdds team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
+          : ` NFL team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
         : "";
       const impliedNote = league === "CFB"
         ? " * indicates an implied total and its corresponding average difference."

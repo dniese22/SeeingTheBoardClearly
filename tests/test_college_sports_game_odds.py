@@ -143,7 +143,8 @@ class CollegeOddsTests(unittest.TestCase):
             {"teamID": "OTHER_NCAAB", "names": {"long": "Other Team"}},
         ]
         session = Session([Response(teams)])
-        college._discover(session, "key", self.state, {"duke blue devils": "150"}, self.persist)
+        college._discover(session, "key", self.state,
+                          {"duke blue devils": "150", "dayton flyers": "2168"}, self.persist)
         self.assertEqual(self.state["teams"], {"150": "DUKE_NCAAB"})
         self.assertTrue(self.state["teams_complete"])
         self.assertEqual(self.state["sports"]["CBB"]["used"], 2)
@@ -153,17 +154,77 @@ class CollegeOddsTests(unittest.TestCase):
         eligible = college._eligible()
         self.assertIn("duke blue devils", eligible)
         self.assertIn("dayton flyers", eligible)
+        self.assertIn("illinois fighting illini", eligible)
+        self.assertIn("kansas jayhawks", eligible)
+        self.assertIn("alabama crimson tide", eligible)
         self.assertNotIn("abilene christian wildcats", eligible)
+        self.assertEqual(college.CONFERENCES, {
+            "Big Ten Conference", "Big 12 Conference", "Southeastern Conference",
+            "Atlantic Coast Conference", "Atlantic 10 Conference",
+        })
 
     def test_discovery_resumes_cursor_when_monthly_budget_exhausted(self):
         self.state["sports"]["CBB"]["used"] = 499
         teams = [{"teamID": "DUKE_NCAAB", "names": {"long": "Duke Blue Devils"}}]
         session = Session([Response(teams, "next-page")])
-        college._discover(session, "key", self.state, {"duke blue devils": "150"}, self.persist)
+        college._discover(session, "key", self.state,
+                          {"duke blue devils": "150", "dayton flyers": "2168"}, self.persist)
         self.assertFalse(self.state["teams_complete"])
         self.assertEqual(self.state["cursor"], "next-page")
         self.assertEqual(self.state["sports"]["CBB"]["used"], 500)
+        self.assertEqual(self.state["sports"]["CBB"]["discovery_used"], 1)
         self.assertEqual(session.calls[0][1]["limit"], 1)
+
+    def test_discovery_uses_one_bounded_page_and_leaves_event_budget(self):
+        roster = {"duke blue devils": "150", "dayton flyers": "2168"}
+        teams = [{"teamID": f"OTHER_{i}", "names": {"long": f"Other {i}"}} for i in range(25)]
+        teams[0] = {"teamID": "DUKE_NCAAB", "names": {"long": "Duke Blue Devils"}}
+        session = Session([Response(teams, "next-page")])
+        college._discover(session, "key", self.state, roster, self.persist)
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(session.calls[0][1]["limit"], 25)
+        self.assertEqual(self.state["sports"]["CBB"]["discovery_used"], 25)
+        self.assertEqual(self.state["sports"]["CBB"]["used"], 25)
+        game = {"game_id": 1, "commence_time": "2026-11-09T18:00:00Z",
+                "away_team": "Duke Blue Devils", "home_team": "Dayton Flyers"}
+        events = Session([Response([event()])])
+        college._refresh_sport("CBB", events, "key", self.state, [game], NOW,
+                               set(self.state["teams"].values()), self.persist)
+        self.assertEqual(json.loads(self.outputs["CBB"].read_text())["games"][0]["away_team_total"], 71.5)
+        self.assertEqual(self.state["sports"]["CBB"]["used"], 26)
+
+    def test_monthly_discovery_cap_keeps_verified_teams_and_resets(self):
+        self.state["sports"]["CBB"]["used"] = 100
+        self.state["sports"]["CBB"]["discovery_used"] = 100
+        self.state["teams"] = {"150": "DUKE_NCAAB"}
+        self.state["roster"] = [["dayton flyers", "2168"], ["duke blue devils", "150"]]
+        self.state["cursor"] = "page"
+        session = Session([])
+        college._discover(session, "key", self.state,
+                          {"duke blue devils": "150", "dayton flyers": "2168"}, self.persist)
+        self.assertEqual(session.calls, [])
+        self.assertEqual(self.state["teams"]["150"], "DUKE_NCAAB")
+        self.persist(self.state)
+        reset = college._state(datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(reset["sports"]["CBB"]["discovery_used"], 0)
+        self.assertEqual(reset["cursor"], "page")
+
+    def test_roster_change_preserves_only_unchanged_verified_teams(self):
+        self.state["roster"] = [["duke blue devils", "150"], ["old name", "2168"]]
+        self.state["teams"] = {"150": "DUKE_NCAAB", "2168": "OLD_NCAAB"}
+        self.state["sports"]["CBB"]["used"] = 500
+        college._discover(Session([]), "key", self.state,
+                          {"duke blue devils": "150", "dayton flyers": "2168"}, self.persist)
+        self.assertEqual(self.state["teams"], {"150": "DUKE_NCAAB"})
+
+    def test_discovery_failure_keeps_metadata_reservation(self):
+        with self.assertRaises(RuntimeError):
+            college._request(Session([requests.ConnectionError("error")]), "key", self.state,
+                             "CBB", college.TEAM_URL, {"limit": 25}, discovery=True,
+                             persist=self.persist)
+        state = college._state(NOW)
+        self.assertEqual(state["sports"]["CBB"]["used"], 25)
+        self.assertEqual(state["sports"]["CBB"]["discovery_used"], 25)
 
     def test_cbb_scope_matching_and_actual_lines(self):
         game = {"game_id": 1, "commence_time": "2026-11-09T18:00:00Z",
@@ -206,6 +267,22 @@ class CollegeOddsTests(unittest.TestCase):
         reset = college._state(datetime(2026, 12, 1, tzinfo=timezone.utc))
         self.assertEqual(reset["sports"]["CFB"]["used"], 0)
         self.assertEqual(reset["teams"]["150"], "DUKE_NCAAB")
+
+    def test_main_pauses_cbb_in_november_and_resumes_in_december(self):
+        for now, expected in ((NOW, ["CFB"]), (datetime(2026, 12, 1, tzinfo=timezone.utc), ["CFB", "CBB"])):
+            with self.subTest(now=now), \
+                    patch.dict("os.environ", {"SPORTSGAMEODDS_API_KEY": "key"}), \
+                    patch.object(college, "datetime") as clock, \
+                    patch.object(college, "_state", return_value={"teams": {"150": "DUKE_NCAAB"}}), \
+                    patch.object(college, "_eligible", return_value={"duke": "150"}), \
+                    patch.object(college, "_read_json", return_value={"games": []}), \
+                    patch.object(college, "PacedSession"), \
+                    patch.object(college, "_discover") as discover, \
+                    patch.object(college, "_refresh_sport") as refresh:
+                clock.now.return_value = now
+                college.main()
+                self.assertEqual([call.args[0] for call in refresh.call_args_list], expected)
+                self.assertEqual(discover.call_count, int(now.month == 12))
 
 
 if __name__ == "__main__":

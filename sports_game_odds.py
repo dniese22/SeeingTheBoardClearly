@@ -150,6 +150,8 @@ def build_payload(api_key: str, now: datetime | None = None) -> dict:
     if now.tzinfo is None:
         raise ValueError("'now' must include timezone information.")
     now = now.astimezone(timezone.utc)
+    if datetime(2026, 11, 1, tzinfo=timezone.utc) <= now < datetime(2026, 12, 1, tzinfo=timezone.utc):
+        raise RuntimeError("NFL SportsGameOdds collection is paused during November 2026; use The Odds API.")
     events = _fetch_events(api_key, now)
     events.sort(key=lambda event: (event.get("status") or {}).get("startsAt") or "")
 

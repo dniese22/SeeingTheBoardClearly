@@ -60,9 +60,14 @@ class Session:
 
     def get(self, url, params, timeout):
         self.calls.append((url, params, timeout))
+        if "markets" not in params:
+            return Response(self.events)
         if params["markets"] == "team_totals":
             source = next(item for item in self.events if item["id"] in url)
             return Response({**source, "bookmakers": []})
+        if "eventIds" in params:
+            ids = set(params["eventIds"].split(","))
+            return Response([item for item in self.events if item["id"] in ids])
         return Response(self.events)
 
 
@@ -97,11 +102,13 @@ class TheOddsApiTests(unittest.TestCase):
 
     def test_upcoming_odds_capture_and_history_metrics(self):
         history, futures, session = self.refresh([event()])
-        params = session.calls[0][1]
+        self.assertNotIn("markets", session.calls[0][1])
+        params = session.calls[1][1]
         self.assertEqual(params["markets"], "h2h,spreads,totals")
         self.assertEqual(params["bookmakers"], "draftkings")
-        self.assertEqual(len(session.calls), 2)
-        self.assertEqual(session.calls[1][1]["markets"], "team_totals")
+        self.assertEqual(params["eventIds"], "oddsevent")
+        self.assertEqual(len(session.calls), 3)
+        self.assertEqual(session.calls[2][1]["markets"], "team_totals")
         self.assertEqual(futures["source"], "The Odds API")
         lines = futures["games"][0]
         self.assertEqual((lines["home_moneyline"], lines["away_moneyline"]), ("+155", "-180"))
@@ -118,6 +125,80 @@ class TheOddsApiTests(unittest.TestCase):
         result = _payload(finished, team_ids, names, odds_by_game=history["history"])
         dayton = next(row for row in result["rows"] if row["team_id"] == 2168)
         self.assertEqual((dayton["ats_wins"], dayton["over_wins"]), (1, 1))
+
+    def test_november_only_dayton_odds_are_requested(self):
+        other_game = schedule_game(
+            2027, 27, "2026-11-07T19:00:00Z", 150, "Duke Blue Devils",
+            300, "Other School", completed=False,
+        )
+        self.team_metadata[300] = {"name": "Other School", "conference": "ACC"}
+        self.schedules = pl.DataFrame([self.game, other_game])
+        other = {**event(), "id": "othergame", "home_team": "Duke Blue Devils", "away_team": "Other School"}
+        history, futures, session = self.refresh([event(), other])
+        odds_requests = [params for _, params, _ in session.calls if "markets" in params]
+        self.assertEqual(odds_requests[0]["eventIds"], "oddsevent")
+        self.assertEqual(len(odds_requests), 2)
+        self.assertEqual([game["game_id"] for game in futures["games"]], [26])
+        self.assertNotIn("27", history["history"])
+
+    def test_no_dayton_event_makes_no_odds_request(self):
+        other = {**event(), "id": "othergame", "home_team": "Other School", "away_team": "Duke Blue Devils"}
+        _, futures, session = self.refresh([other])
+        self.assertEqual(futures["games"], [])
+        self.assertEqual(len(session.calls), 1)
+        self.assertNotIn("markets", session.calls[0][1])
+
+    def test_featured_response_cannot_change_selected_event_or_add_other_events(self):
+        class BadSession(Session):
+            def __init__(self, response):
+                super().__init__([event()])
+                self.response = response
+
+            def get(self, url, params, timeout):
+                if params.get("markets") == "h2h,spreads,totals":
+                    return Response(self.response)
+                return super().get(url, params, timeout)
+
+        with self.assertRaisesRegex(ValueError, "outside the requested"):
+            refresh_odds("key", self.schedules, NOW, BadSession([{**event(), "id": "other"}]))
+        with self.assertRaisesRegex(ValueError, "mismatched Dayton event teams"):
+            refresh_odds("key", self.schedules, NOW, BadSession([{**event(), "away_team": "Other"}]))
+        with self.assertRaisesRegex(ValueError, "duplicate Dayton event IDs"):
+            refresh_odds("key", self.schedules, NOW, BadSession([event(), event()]))
+        with self.assertRaisesRegex(ValueError, "does not match the selected schedule"):
+            refresh_odds("key", self.schedules, NOW, BadSession([
+                {**event(), "commence_time": "2026-11-09T19:00:00Z"},
+            ]))
+
+    def test_team_total_is_requested_when_featured_event_is_missing(self):
+        class NoFeaturedSession(Session):
+            def get(self, url, params, timeout):
+                if params.get("markets") == "h2h,spreads,totals":
+                    self.calls.append((url, params, timeout))
+                    return Response([])
+                if params.get("markets") == "team_totals":
+                    self.calls.append((url, params, timeout))
+                    return Response({**event(), "bookmakers": [{"key": "draftkings", "markets": [{
+                        "key": "team_totals", "outcomes": [
+                            {"name": "Over", "description": "Dayton Flyers", "point": 72.5},
+                        ]}]}]})
+                return super().get(url, params, timeout)
+
+        session = NoFeaturedSession([event()])
+        history, futures = refresh_odds("key", self.schedules, NOW, session)
+        self.assertEqual(futures["games"][0]["home_team_total"], 72.5)
+        self.assertEqual(history["history"], {})
+        self.assertEqual(session.calls[-1][1]["markets"], "team_totals")
+
+    def test_december_restores_bulk_odds_request(self):
+        december = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        future = {**event(), "commence_time": "2026-12-01T19:00:00Z"}
+        self.schedules = pl.DataFrame([{**self.game, "start_date": "2026-12-01T19:00:00Z"}])
+        session = Session([future])
+        _, futures = refresh_odds("test-key", self.schedules, december, session)
+        self.assertEqual(len(futures["games"]), 1)
+        self.assertNotIn("eventIds", session.calls[0][1])
+        self.assertEqual(session.calls[0][1]["markets"], "h2h,spreads,totals")
 
     def test_cache_migration_and_partial_update_preserve_old_values(self):
         self.cache_path.write_text(json.dumps({
@@ -157,6 +238,7 @@ class TheOddsApiTests(unittest.TestCase):
         no_book = event()
         no_book["bookmakers"] = [{"key": "fanduel", "markets": []}]
         unmatched = event()
+        unmatched["id"] = "unmatched"
         unmatched["home_team"] = "Unmatched School"
         history, futures, _ = self.refresh([no_book, unmatched])
         self.assertEqual(history["history"], {})
@@ -167,8 +249,10 @@ class TheOddsApiTests(unittest.TestCase):
         bad["bookmakers"][0]["markets"][2]["outcomes"][1]["point"] = 151
         with self.assertRaisesRegex(ValueError, "totals do not match"):
             self.refresh([bad])
-        with self.assertRaisesRegex(ValueError, "duplicate scheduled game"):
+        with self.assertRaisesRegex(ValueError, "duplicate Dayton events"):
             self.refresh([event(), event()])
+        with self.assertRaisesRegex(ValueError, "duplicate Dayton events"):
+            self.refresh([event(), {**event(), "id": "second"}])
 
     def test_provider_errors_do_not_expose_secret(self):
         class BadSession:
@@ -208,7 +292,7 @@ class TheOddsApiTests(unittest.TestCase):
 
         class AvailableSession(Session):
             def get(self, url, params, timeout):
-                if params["markets"] != "team_totals":
+                if params.get("markets") != "team_totals":
                     return super().get(url, params, timeout)
                 self.calls.append((url, params, timeout))
                 return Response({**source, "bookmakers": [{"key": "draftkings", "markets": [{
@@ -224,7 +308,7 @@ class TheOddsApiTests(unittest.TestCase):
         _, futures = refresh_odds("test-key", self.schedules, NOW, session)
         lines = futures["games"][0]
         self.assertEqual((lines["home_team_total"], lines["away_team_total"]), (72.5, 78.5))
-        self.assertEqual(len(session.calls), 3)
+        self.assertEqual(len(session.calls), 5)
 
     def test_daily_budget_persists_and_resets_with_saved_totals(self):
         candidates = []
