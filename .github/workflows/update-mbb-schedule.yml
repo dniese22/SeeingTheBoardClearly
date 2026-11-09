@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 4,10,16,22 * * *"
   workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      checkout_ref:
+        type: string
+        required: false
 
 concurrency:
   group: generated-site-data
@@ -16,6 +21,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

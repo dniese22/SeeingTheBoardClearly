@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "0 12 * * *"
   workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      checkout_ref:
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -23,6 +28,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

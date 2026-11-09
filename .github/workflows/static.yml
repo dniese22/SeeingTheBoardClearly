@@ -9,6 +9,8 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+  workflow_call:
+
   # GITHUB_TOKEN pushes from scheduled data workflows do not trigger push workflows.
   workflow_run:
     workflows:

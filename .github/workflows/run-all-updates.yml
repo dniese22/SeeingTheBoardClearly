@@ -1,0 +1,75 @@
+name: Run All Betting Updates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: run-all-betting-updates
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on the main branch."
+          exit 1
+
+  betting-data:
+    needs: validate
+    uses: ./.github/workflows/update-data.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  nfl-lines:
+    needs: [validate, betting-data]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-nfl-betting-lines.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  nfl-team-totals:
+    needs: [validate, nfl-lines]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-nfl-team-totals.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  cfb-lines:
+    needs: [validate, nfl-team-totals]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-cfb-betting-lines.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  cbb-odds:
+    needs: [validate, cfb-lines]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-mbb-odds.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  cbb-schedule:
+    needs: [validate, cbb-odds]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/update-mbb-schedule.yml
+    with:
+      checkout_ref: main
+    secrets: inherit
+
+  deploy:
+    needs: [validate, cbb-schedule]
+    if: always() && !cancelled() && needs.validate.result == 'success'
+    uses: ./.github/workflows/static.yml

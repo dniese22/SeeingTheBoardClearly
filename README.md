@@ -11,6 +11,23 @@ shared data loading and table rendering in `static/data.js` and
 `static/cfb.js`, and `static/mbb.js`. These scripts share page state and must
 load before `app.js`, as ordered in `static/index.html`.
 
+## Manual full refresh
+
+After these workflow changes are published, select **Actions → Run All Betting
+Updates → Run workflow**, using the `main` branch, to refresh all production
+data and deploy the results to GitHub Pages. It runs the general data export,
+NFL lines and team totals, CFB lines and team totals, CBB odds, and CBB schedule
+in sequence. Each refresh checks out the latest `main` so it includes earlier
+updates. The experimental college SportsGameOdds probe is not part of this run.
+
+The workflow itself has no schedule and does not change the existing refresh
+schedules. It uses the existing `ODDS_API_KEY` and `SPORTSGAMEODDS_API_KEY`
+secrets. Running it can consume API credits; existing daily team-total request
+limits still apply. If a refresh fails, later refreshes and deployment are
+still attempted, and the overall run reports the failure. Check individual
+jobs for details. Shared publishing concurrency can cause a queued update to
+be replaced by another run; check the results and rerun if necessary.
+
 ## NFL odds export
 
 GitHub Actions runs hourly at the top of each UTC hour to fetch public NFL
