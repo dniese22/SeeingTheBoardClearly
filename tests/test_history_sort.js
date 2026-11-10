@@ -10,9 +10,16 @@ vm.runInContext(`
   globalThis.currentLeague = "NFL";
   globalThis.teamLocation = "overall";
   globalThis.getTeamName = row => row.team;
-  globalThis.runSort = (key, rank, rows) => {
-    historySort = { key, rank };
+  globalThis.runSort = (key, rank, rows, direction = key === "team_name" || key === "scoring_rank_off_def" ? "ascending" : "descending") => {
+    historySort = { key, rank, direction };
     return sortHistoryRows(rows).map(row => row.team);
+  };
+  globalThis.headerRow = { querySelector: () => ({ focus() {} }) };
+  renderTable = () => {};
+  globalThis.resetSort = () => { historySort = { key: "team_name", rank: "offense", direction: "ascending" }; };
+  globalThis.clickSort = key => {
+    selectHistorySort(key);
+    return { ...historySort };
   };
 `, context);
 
@@ -64,3 +71,41 @@ assert.deepEqual(
   Array.from(context.runSort("avg_points_for_against", "offense", edgeCases)),
   ["Alpha", "Zulu", "Equal A", "Equal B", "No Data", "Undefined"]
 );
+assert.deepEqual(
+  Array.from(context.runSort("avg_points_for_against", "offense", edgeCases, "ascending")),
+  ["Equal A", "Equal B", "Alpha", "Zulu", "No Data", "Undefined"]
+);
+
+for (const league of ["NFL", "CFB", "MBB"]) {
+  context.currentLeague = league;
+  for (const [key, descending, ascending] of [
+    ["team_name", ["Zulu", "Missing", "Alpha"], ["Alpha", "Missing", "Zulu"]],
+    ["win_pct", ["Zulu", "Alpha", "Missing"], ["Alpha", "Zulu", "Missing"]],
+    ["over_pct", ["Alpha", "Zulu", "Missing"], ["Zulu", "Alpha", "Missing"]],
+    ["ats_pct", ["Alpha", "Zulu", "Missing"], ["Zulu", "Alpha", "Missing"]],
+    ["avg_points_for_against", ["Alpha", "Zulu", "Missing"], ["Zulu", "Alpha", "Missing"]],
+    ["opponents_record", ["Zulu", "Alpha", "Missing"], ["Alpha", "Zulu", "Missing"]],
+  ]) {
+    context.resetSort();
+    const first = context.clickSort(key);
+    assert.equal(first.direction, "descending", `${league} ${key} first click`);
+    assert.deepEqual(Array.from(context.sortHistoryRows(rows).map(row => row.team)), descending);
+    const second = context.clickSort(key);
+    assert.equal(second.direction, "ascending", `${league} ${key} second click`);
+    assert.deepEqual(Array.from(context.sortHistoryRows(rows).map(row => row.team)), ascending);
+    assert.equal(context.clickSort(key).direction, "descending", `${league} ${key} third click`);
+  }
+  context.resetSort();
+  let state = context.clickSort("scoring_rank_off_def");
+  assert.equal(state.rank, "offense");
+  assert.equal(state.direction, "ascending");
+  state = context.clickSort("scoring_rank_off_def");
+  assert.equal(state.rank, "defense");
+  assert.equal(state.direction, "ascending");
+  state = context.clickSort("scoring_rank_off_def");
+  assert.equal(state.rank, "offense");
+  context.clickSort("win_pct");
+  state = context.clickSort("scoring_rank_off_def");
+  assert.equal(state.rank, "offense");
+  assert.equal(state.direction, "ascending");
+}

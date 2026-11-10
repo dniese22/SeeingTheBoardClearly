@@ -309,12 +309,13 @@ Table cells wrap between words rather than splitting them.
 
 On all three Betting History pages, rows start in alphabetical team order.
 Click a column heading to sort by its underlying percentage, points-for/against
-ratio, or opponents' win/loss ratio, highest first. Click Scoring Rank Off/Def
+ratio, or opponents' win/loss ratio, highest first; click it again to reverse
+the order. Team sorting also reverses on repeated clicks. Click Scoring Rank Off/Def
 once for offensive rank and again for defensive rank; rank 1 appears first.
 The selected Overall/Home/Away and Previous Games settings apply to the
-displayed metrics. Missing or undefined ratios sort last, while a positive
-numerator with a zero denominator sorts above finite ratios. Ties use team
-name order; Futures matchups are not reordered.
+displayed metrics. A positive numerator with a zero denominator sorts as
+infinity. Missing values and undefined ratios remain last in either direction.
+Ties use team name order; Futures matchups are not reordered.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint

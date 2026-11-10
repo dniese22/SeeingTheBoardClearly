@@ -763,7 +763,7 @@ function handleLeagueChange(league) {
     return;
   }
   currentLeague = league;
-  historySort = { key: "team_name", rank: "offense" };
+  historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
   mbbTeamFilterValue = "ap_top_25";

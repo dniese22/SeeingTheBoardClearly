@@ -435,7 +435,7 @@ function getWrappedLineCount(text, maxWidth, context) {
   return lineCount;
 }
 
-let historySort = { key: "team_name", rank: "offense" };
+let historySort = { key: "team_name", rank: "offense", direction: "ascending" };
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
   "avg_points_for_against", "scoring_rank_off_def", "opponents_record",
@@ -487,17 +487,24 @@ function sortHistoryRows(rows) {
       if (second === null && first !== null) return -1;
       if (first !== null && second !== null && first !== second) {
         const order = first > second ? 1 : -1;
-        return historySort.key === "scoring_rank_off_def" ? order : -order;
+        return historySort.direction === "ascending" ? order : -order;
       }
     }
-    return getTeamName(a).localeCompare(getTeamName(b), undefined, { sensitivity: "base" });
+    const nameOrder = getTeamName(a).localeCompare(getTeamName(b), undefined, { sensitivity: "base" });
+    return historySort.key === "team_name" && historySort.direction === "descending"
+      ? -nameOrder : nameOrder;
   });
 }
 
 function selectHistorySort(key) {
   const rank = key === "scoring_rank_off_def" &&
     historySort.key === key && historySort.rank === "offense" ? "defense" : "offense";
-  historySort = { key, rank };
+  const defaultDirection = key === "team_name" || key === "scoring_rank_off_def"
+    ? "ascending" : "descending";
+  const direction = key !== "scoring_rank_off_def" && historySort.key === key
+    ? (historySort.direction === "ascending" ? "descending" : "ascending")
+    : defaultDirection;
+  historySort = { key, rank, direction };
   renderTable();
   headerRow.querySelector(`th[data-column-key="${key}"] button`)?.focus();
 }
@@ -563,20 +570,21 @@ function renderTable() {
       const active = historySort.key === column.key;
       const detail = column.key === "scoring_rank_off_def"
         ? (active && historySort.rank === "offense" ? "defensive" : "offensive") + " rank"
-        : column.label;
+        : `${column.label}, ${active
+          ? (historySort.direction === "ascending" ? "descending" : "ascending")
+          : (column.key === "team_name" ? "ascending" : "descending")}`;
       button.setAttribute("aria-label", `Sort by ${detail}`);
       button.title = `Sort by ${detail}`;
       button.addEventListener("click", () => selectHistorySort(column.key));
       th.appendChild(button);
       if (active) {
-        th.setAttribute("aria-sort", column.key === "team_name" || column.key === "scoring_rank_off_def"
-          ? "ascending" : "descending");
+        th.setAttribute("aria-sort", historySort.direction);
         const indicator = document.createElement("span");
         indicator.className = "history-sort-indicator";
         indicator.setAttribute("aria-hidden", "true");
         indicator.textContent = column.key === "scoring_rank_off_def"
           ? (historySort.rank === "offense" ? " Off" : " Def")
-          : column.key === "team_name" ? " ↑" : " ↓";
+          : historySort.direction === "ascending" ? " ↑" : " ↓";
         button.appendChild(indicator);
         if (column.key === "scoring_rank_off_def") {
           th.setAttribute("aria-label", `Scoring Rank Off/Def, sorted by ${historySort.rank} rank`);
