@@ -125,6 +125,26 @@ async function loadMbbFutures(version, view, league) {
     console.error(error);
     supplementalError = error;
   }
+  let espnOdds = new Map();
+  let espnError = null;
+  try {
+    const data = await fetchJSON("./data/mbb/espn-futures.json", { cache: "no-store" });
+    const fields = ["away_moneyline", "home_moneyline", "away_spread", "home_spread", "total_line"];
+    if (data.source !== "ESPN" || data.bookmaker !== "DraftKings" ||
+        !Array.isArray(data.games) ||
+        data.games.some((game) => !game || game.game_id == null ||
+          game.home_team_id == null || game.away_team_id == null ||
+          !Number.isFinite(Date.parse(game.commence_time)) ||
+          fields.some((field) => game[field] != null &&
+            (game[field] === "" || !Number.isFinite(Number(game[field]))))) ||
+        new Set(data.games.map((game) => String(game.game_id))).size !== data.games.length) {
+      throw new Error("ESPN men's basketball futures data is invalid.");
+    }
+    espnOdds = new Map(data.games.map((game) => [String(game.game_id), game]));
+  } catch (error) {
+    console.error(error);
+    espnError = error;
+  }
   const latestSeason = seasons[seasons.length - 1];
   const full = await fetchMetrics(latestSeason, null, league);
   if (version !== requestVersion || currentView !== view || currentLeague !== league) {
@@ -140,20 +160,33 @@ async function loadMbbFutures(version, view, league) {
   }
   metrics = buildFuturesMetrics(
     nextMbbMatchups(schedule, seasonMetrics.rows.filter(mbbTeamMatchesFilter))
-      .map((game) => ({
-        ...mergeAvailableOdds(oddsByGame.get(String(game.game_id)), supplementalOdds.get(String(game.game_id))),
-        ...game,
-      })),
+      .map((game) => {
+        let espn = espnOdds.get(String(game.game_id));
+        if (espn && (String(espn.home_team_id) !== String(game.home_team_id) ||
+            String(espn.away_team_id) !== String(game.away_team_id) ||
+            Math.abs(Date.parse(espn.commence_time) - Date.parse(game.commence_time)) > 6 * 60 * 60 * 1000)) {
+          console.warn(`Skipping ESPN odds for game ${game.game_id}: schedule no longer matches.`);
+          espn = null;
+        }
+        return {
+          ...mergeAvailableOdds(
+            mergeAvailableOdds(oddsByGame.get(String(game.game_id)), supplementalOdds.get(String(game.game_id))),
+            espn
+          ),
+          ...game,
+        };
+      }),
     seasonMetrics.rows
   );
   renderTable();
   const impliedNote = " * indicates an implied total and its corresponding average difference.";
   const oddsNote = oddsError ? ` DraftKings odds unavailable: ${oddsError.message}.` : "";
   const supplementalNote = supplementalError ? ` SportsGameOdds unavailable: ${supplementalError.message}.` : "";
+  const espnNote = espnError ? ` ESPN odds unavailable: ${espnError.message}.` : "";
   statusEl.textContent = (metrics.length
     ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.`
     : "No upcoming men's college basketball matchups match the selected filter.") +
-    impliedNote + oddsNote + supplementalNote;
+    impliedNote + oddsNote + supplementalNote + espnNote;
 }
 
 function populateMbbTeamFilter(teamRows) {

@@ -160,10 +160,21 @@ available pregame lines by game; after tipoff these become the historical
 lines used for Over and Cover ATS. They are snapshots, not guaranteed closing
 lines. Games without saved lines remain blank for those metrics.
 
-**November 2026 temporary scope:** CBB odds collection is restricted to
-games involving Dayton through November 30 UTC. The Odds API event list is
+The **Update Men's Basketball Schedule** workflow also fetches ESPN's public
+men's basketball scoreboard four times daily, without an API key. It collects
+available DraftKings moneylines, spreads, and game totals for scheduled games
+within seven days, matching ESPN game and team IDs and start times to the
+published schedule. It does not collect actual team totals or historical
+snapshots. Available ESPN fields take precedence over the existing odds feeds
+in Futures; missing fields fall back to those feeds. Coverage is incomplete,
+and the undocumented ESPN feed or its markets may change. A failed ESPN refresh
+retains the previous odds file while the schedule can still be published.
+
+**November 2026 temporary scope:** The Odds API and ESPN historical backfill
+are restricted to games involving Dayton through November 30 UTC. The key-free
+ESPN scoreboard described above is not limited to Dayton. The Odds API event list is
 used to identify Dayton games before requesting game lines and team totals
-by event ID; other teams' odds are not requested. ESPN closing-line backfills
+by event ID. ESPN closing-line backfills
 are also limited to Dayton games during this period, and CBB SportsGameOdds
 requests are paused, including the legacy standalone collector and probe.
 Previously saved historical odds and the all-team schedule remain available;
@@ -279,7 +290,7 @@ not included in Risk Scale coloring or the Higher Than filter.
 The final Betting History column, Overall Record of Opponents, sums the
 full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
-CFB Betting Futures uses available DraftKings team totals and otherwise falls
+NFL and CFB Betting Futures use available DraftKings team totals and otherwise fall
 back independently for each team to an implied total, calculated from the game
 total and signed spread: `(game total - team spread) / 2`. The Team Totals
 (Implied = *) and Average vs. Team Total columns mark each implied total and
@@ -293,7 +304,8 @@ Team or Matchup column stays fixed while the remaining columns scroll horizontal
 In the Futures table on phones, team abbreviations stack within a compact Matchup
 column; desktop matchups retain their single-line layout. The Matchup heading
 stays on one line. Column headings expand as needed to show every word, and
-table cells wrap between words rather than splitting them.
+the `(Implied = *)` portion of the Team Totals heading stays on one line.
+Table cells wrap between words rather than splitting them.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint
@@ -309,9 +321,10 @@ total (over/under) line for each team's next-game matchup. The exporter requests
 only the home- and away-team full-game score over/under outcomes and writes
 DraftKings' bookmaker-specific lines to `static/nflTeamTotals.json`. It does
 not substitute provider consensus values when a DraftKings line is unavailable.
-These replace the formula-derived implied team totals in NFL Futures; the
-separate average vs. team total column compares each team's historical points
-scored with the DraftKings line. The daily **Update NFL Team Totals** workflow
+NFL Futures falls back independently to a marked implied total when a
+DraftKings team total is missing and a game total and team spread are available.
+The average vs. team total column compares each team's historical points
+scored with the actual or implied line and marks implied comparisons. The daily **Update NFL Team Totals** workflow
 runs at 12:00 UTC and can also be started manually. To enable it, add an Actions
 repository secret named `SPORTSGAMEODDS_API_KEY`; the key is used only by the
 workflow and is never published with the static site. Pages deploys the

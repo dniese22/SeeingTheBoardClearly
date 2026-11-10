@@ -360,25 +360,18 @@ function buildFuturesMetrics(
       away_team_total: awayTeamTotal,
       home_team_total: homeTeamTotal,
     };
-    if (currentLeague === "NFL") {
-      matchup.away_implied_total =
-        awayTeamTotal === null ? null : Number(awayTeamTotal);
-      matchup.home_implied_total =
-        homeTeamTotal === null ? null : Number(homeTeamTotal);
-    } else if (currentLeague === "MBB" || currentLeague === "CFB") {
-      matchup.away_actual_team_total = awayTeamTotal !== null;
-      matchup.home_actual_team_total = homeTeamTotal !== null;
-      if (matchup.away_actual_team_total) {
-        matchup.away_implied_total = Number(awayTeamTotal);
-      }
-      if (matchup.home_actual_team_total) {
-        matchup.home_implied_total = Number(homeTeamTotal);
-      }
-      matchup.away_team_total = matchup.away_implied_total === null
-        ? null : `${matchup.away_implied_total.toFixed(1)}${matchup.away_actual_team_total ? "" : "*"}`;
-      matchup.home_team_total = matchup.home_implied_total === null
-        ? null : `${matchup.home_implied_total.toFixed(1)}${matchup.home_actual_team_total ? "" : "*"}`;
+    matchup.away_actual_team_total = awayTeamTotal !== null;
+    matchup.home_actual_team_total = homeTeamTotal !== null;
+    if (matchup.away_actual_team_total) {
+      matchup.away_implied_total = Number(awayTeamTotal);
     }
+    if (matchup.home_actual_team_total) {
+      matchup.home_implied_total = Number(homeTeamTotal);
+    }
+    matchup.away_team_total = matchup.away_implied_total === null
+      ? null : `${matchup.away_implied_total.toFixed(1)}${matchup.away_actual_team_total ? "" : "*"}`;
+    matchup.home_team_total = matchup.home_implied_total === null
+      ? null : `${matchup.home_implied_total.toFixed(1)}${matchup.home_actual_team_total ? "" : "*"}`;
     matchup.away_implied_vs_average = calculateImpliedVsAverage(
       matchup.away_implied_total,
       awayStats?.avg_points_for

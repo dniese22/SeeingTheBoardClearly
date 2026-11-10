@@ -189,9 +189,8 @@ function getDisplayValue(row, column) {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
   }
   if (column.type === "implied-vs-average") {
-    const showImpliedMarker = currentLeague === "CFB" || currentLeague === "MBB";
-    const awayMarker = showImpliedMarker && !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
-    const homeMarker = showImpliedMarker && !row.home_actual_team_total && row.home_implied_vs_average != null ? "*" : "";
+    const awayMarker = !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
+    const homeMarker = !row.home_actual_team_total && row.home_implied_vs_average != null ? "*" : "";
     return `${formatFuturesTeamName(row.away_team)} ${formatAverageDifference(
       row.away_implied_vs_average
     )}${awayMarker}\n${formatFuturesTeamName(row.home_team)} ${formatAverageDifference(
@@ -476,6 +475,22 @@ function renderTable() {
     "mbb-futures",
     currentLeague === "MBB" && currentView === "futures"
   );
+  columns.forEach((column) => {
+    const th = document.createElement("th");
+    const content = document.createElement("span");
+    content.className = "cell-content";
+    if (column.key === "team_score_totals") {
+      const marker = document.createElement("span");
+      marker.className = "team-total-heading-marker";
+      marker.textContent = "(Implied = *)";
+      content.append("Team Totals ", marker);
+    } else {
+      content.textContent = column.label;
+    }
+    th.appendChild(content);
+    th.dataset.columnKey = column.key;
+    headerRow.appendChild(th);
+  });
   const displayRows = metrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
   );
@@ -495,10 +510,11 @@ function renderTable() {
   ).font;
   const columnWidths = columns.map((column, index) => {
     const values = displayRows.map((row) => row[index]);
-    const headingWidth = getColumnWidth(
-      [column.label],
-      headingContext,
-      0
+    const headingWidth = Math.max(
+      getColumnWidth([column.label], headingContext, 0),
+      column.key === "team_score_totals"
+        ? Math.ceil(headingContext.measureText("(Implied = *)").width) + 24
+        : 0
     );
     if (
       (currentLeague === "CFB" || currentLeague === "MBB") &&
@@ -563,15 +579,6 @@ function renderTable() {
     colgroup.appendChild(col);
   });
   table.prepend(colgroup);
-  columns.forEach((column) => {
-    const th = document.createElement("th");
-    const content = document.createElement("span");
-    content.className = "cell-content";
-    content.textContent = column.label;
-    th.appendChild(content);
-    th.dataset.columnKey = column.key;
-    headerRow.appendChild(th);
-  });
   if (metrics.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");

@@ -19,6 +19,7 @@ on:
       - Update CFB Betting Lines
       - Update College SportsGameOdds
       - Update Betting Data
+      - Update Men's Basketball Schedule
     types:
       - completed
     branches: ["main"]

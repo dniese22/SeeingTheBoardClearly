@@ -23,6 +23,40 @@ assert.equal(context.result.away_spread_close_line, -1.5);
 assert.equal(context.result.total_line, 45.5);
 assert.equal(context.byPair, context.result);
 
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "static", "table.js"), "utf8"), context);
+vm.runInContext(`
+  globalThis.currentLeague = "NFL";
+  globalThis.currentView = "futures";
+  globalThis.getTeamName = (row) => row.team;
+  globalThis.getMetricKeys = () => [];
+  globalThis.makeRow = (line, totals) => buildFuturesMetrics(
+    [{away_team: "BUF", home_team: "LA"}],
+    [{team: "BUF", avg_points_for: 28}, {team: "LA", avg_points_for: 25}],
+    new Map([["BUF@LAR", line]]),
+    new Map([["BUF@LAR", totals]])
+  )[0];
+`, context);
+
+const line = {total_line: 45, away_spread_close_line: -3, home_spread_close_line: 3};
+const implied = context.makeRow(line, {});
+assert.equal(implied.away_team_total, "24.0*");
+assert.equal(implied.home_team_total, "21.0*");
+assert.equal(implied.away_implied_vs_average, 4);
+assert.equal(implied.home_implied_vs_average, 4);
+assert.equal(context.getDisplayValue(implied, {type: "implied-vs-average"}), "BUF [+4.0]*\nLA [+4.0]*");
+const mixed = context.makeRow(line, {awayTotal: 26.5});
+assert.equal(mixed.away_team_total, "26.5");
+assert.equal(mixed.home_team_total, "21.0*");
+assert.equal(context.getDisplayValue(mixed, {type: "implied-vs-average"}), "BUF [+1.5]\nLA [+4.0]*");
+const missing = context.makeRow({total_line: 45, home_spread_close_line: 3}, {});
+assert.equal(missing.away_team_total, null);
+assert.equal(missing.home_team_total, "21.0*");
+assert.equal(context.getDisplayValue(missing, {type: "implied-vs-average"}), "BUF [—]\nLA [+4.0]*");
+const actual = context.makeRow({}, {awayTotal: 0, homeTotal: 23.5});
+assert.equal(actual.away_team_total, "0.0");
+assert.equal(actual.home_team_total, "23.5");
+assert.equal(actual.away_implied_vs_average, 28);
+
 async function checkProviderBoundary() {
   const mockedDate = class extends Date {
     static now() { return this.clock; }

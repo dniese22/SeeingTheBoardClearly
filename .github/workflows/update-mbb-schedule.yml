@@ -28,14 +28,26 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: |
-          pip install polars
+          pip install polars requests
           pip install --pre sportsdataverse
       - name: Refresh schedule
         run: python mbb_data.py --schedule-only
+      - name: Refresh key-free ESPN basketball lines
+        id: espn-odds
+        continue-on-error: true
+        run: python mbb_espn_futures.py
       - name: Publish schedule
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add static/data/mbb/schedule.json
+          if [ "${{ steps.espn-odds.outcome }}" = "success" ]; then
+            git add static/data/mbb/espn-futures.json
+          fi
           git diff --cached --quiet || git commit -m "Update men's basketball schedule [automated]"
           git push
+      - name: Report ESPN odds failure
+        if: steps.espn-odds.outcome == 'failure'
+        run: |
+          echo "::error::ESPN basketball odds could not be refreshed; saved lines remain available."
+          exit 1

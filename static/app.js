@@ -277,7 +277,6 @@ function getTableColumns() {
   }
 
   if (currentView === "futures") {
-    const isCollege = currentLeague === "MBB" || currentLeague === "CFB";
     columns.push({ key: "matchup", label: "Matchup", type: "matchup" });
     columns.push(
       { key: "win_pct", label: "Win", type: "team-pick", teamKey: "winning_team" },
@@ -290,7 +289,7 @@ function getTableColumns() {
       },
       {
         key: "team_score_totals",
-        label: isCollege ? "Team Totals (Implied = *)" : "Team Totals",
+        label: "Team Totals (Implied = *)",
         type: "team-score-totals",
       },
       {
@@ -691,11 +690,9 @@ async function loadCurrentView() {
       const teamTotalsErrorMessage = teamTotalsError
         ? league === "CFB"
           ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using other available lines and implied totals.`
-          : ` NFL team totals unavailable: ${teamTotalsError.message}. Run the "Update NFL Team Totals" workflow and verify its API secret.`
+          : ` NFL team totals unavailable: ${teamTotalsError.message}. Using implied totals when possible.`
         : "";
-      const impliedNote = league === "CFB"
-        ? " * indicates an implied total and its corresponding average difference."
-        : "";
+      const impliedNote = " * indicates an implied total and its corresponding average difference.";
       statusEl.textContent = metrics.length
         ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;
