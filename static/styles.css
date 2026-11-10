@@ -367,6 +367,30 @@ h1 {
   line-clamp: unset;
 }
 
+#metricsTable .history-sort-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#metricsTable .history-sort-button:hover {
+  text-decoration: underline;
+}
+
+#metricsTable .history-sort-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+#metricsTable .history-sort-indicator {
+  font-size: 0.75em;
+  white-space: nowrap;
+}
+
 #metricsTable th[data-column-key="matchup"] .cell-content {
   white-space: nowrap;
 }

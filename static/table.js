@@ -435,6 +435,73 @@ function getWrappedLineCount(text, maxWidth, context) {
   return lineCount;
 }
 
+let historySort = { key: "team_name", rank: "offense" };
+const historySortKeys = new Set([
+  "team_name", "win_pct", "over_pct", "ats_pct",
+  "avg_points_for_against", "scoring_rank_off_def", "opponents_record",
+]);
+
+function historySortNumber(value) {
+  if (value === null || value === undefined || value === "" ||
+      (typeof value !== "string" && typeof value !== "number") ||
+      (typeof value === "string" && !value.trim())) {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function historySortRatio(numerator, denominator) {
+  const first = historySortNumber(numerator);
+  const second = historySortNumber(denominator);
+  if (first === null || second === null || first < 0 || second < 0) return null;
+  if (second === 0) return first > 0 ? Infinity : null;
+  return first / second;
+}
+
+function historySortValue(row) {
+  switch (historySort.key) {
+    case "win_pct":
+    case "over_pct":
+    case "ats_pct":
+      return historySortNumber(getMetricValue(row, historySort.key));
+    case "avg_points_for_against":
+      return historySortRatio(getMetricValue(row, "avg_points_for"),
+                              getMetricValue(row, "avg_points_against"));
+    case "scoring_rank_off_def":
+      return historySortNumber(getMetricValue(row,
+        historySort.rank === "offense" ? "scoring_off_rank" : "scoring_def_rank"));
+    case "opponents_record":
+      return historySortRatio(row.opponent_wins, row.opponent_losses);
+    default:
+      return null;
+  }
+}
+
+function sortHistoryRows(rows) {
+  return [...rows].sort((a, b) => {
+    if (historySort.key !== "team_name") {
+      const first = historySortValue(a);
+      const second = historySortValue(b);
+      if (first === null && second !== null) return 1;
+      if (second === null && first !== null) return -1;
+      if (first !== null && second !== null && first !== second) {
+        const order = first > second ? 1 : -1;
+        return historySort.key === "scoring_rank_off_def" ? order : -order;
+      }
+    }
+    return getTeamName(a).localeCompare(getTeamName(b), undefined, { sensitivity: "base" });
+  });
+}
+
+function selectHistorySort(key) {
+  const rank = key === "scoring_rank_off_def" &&
+    historySort.key === key && historySort.rank === "offense" ? "defense" : "offense";
+  historySort = { key, rank };
+  renderTable();
+  headerRow.querySelector(`th[data-column-key="${key}"] button`)?.focus();
+}
+
 function getColumnWidth(texts, context, minimumWidth) {
   const content = texts.map(String);
   const widestText = Math.max(
@@ -479,6 +546,7 @@ function renderTable() {
     const th = document.createElement("th");
     const content = document.createElement("span");
     content.className = "cell-content";
+    th.scope = "col";
     if (column.key === "team_score_totals") {
       const marker = document.createElement("span");
       marker.className = "team-total-heading-marker";
@@ -487,11 +555,41 @@ function renderTable() {
     } else {
       content.textContent = column.label;
     }
-    th.appendChild(content);
+    if (currentView !== "futures" && historySortKeys.has(column.key)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "history-sort-button";
+      button.appendChild(content);
+      const active = historySort.key === column.key;
+      const detail = column.key === "scoring_rank_off_def"
+        ? (active && historySort.rank === "offense" ? "defensive" : "offensive") + " rank"
+        : column.label;
+      button.setAttribute("aria-label", `Sort by ${detail}`);
+      button.title = `Sort by ${detail}`;
+      button.addEventListener("click", () => selectHistorySort(column.key));
+      th.appendChild(button);
+      if (active) {
+        th.setAttribute("aria-sort", column.key === "team_name" || column.key === "scoring_rank_off_def"
+          ? "ascending" : "descending");
+        const indicator = document.createElement("span");
+        indicator.className = "history-sort-indicator";
+        indicator.setAttribute("aria-hidden", "true");
+        indicator.textContent = column.key === "scoring_rank_off_def"
+          ? (historySort.rank === "offense" ? " Off" : " Def")
+          : column.key === "team_name" ? " ↑" : " ↓";
+        button.appendChild(indicator);
+        if (column.key === "scoring_rank_off_def") {
+          th.setAttribute("aria-label", `Scoring Rank Off/Def, sorted by ${historySort.rank} rank`);
+        }
+      }
+    } else {
+      th.appendChild(content);
+    }
     th.dataset.columnKey = column.key;
     headerRow.appendChild(th);
   });
-  const displayRows = metrics.map((row) =>
+  const renderedMetrics = currentView === "futures" ? metrics : sortHistoryRows(metrics);
+  const displayRows = renderedMetrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
   );
   const historicalView = selectedTeam !== "";
@@ -596,7 +694,7 @@ function renderTable() {
     return;
   }
   displayRows.forEach((values, rowIndex) => {
-    const data = metrics[rowIndex];
+    const data = renderedMetrics[rowIndex];
     const row = document.createElement("tr");
     columns.forEach((column, columnIndex) => {
       const value = values[columnIndex];
