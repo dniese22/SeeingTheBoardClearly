@@ -1,6 +1,8 @@
 const statusEl = document.getElementById("status");
 const tbody = document.getElementById("metricsTbody");
 const headerRow = document.getElementById("metricsHeaderRow");
+const footerRow = document.getElementById("metricsFooterRow");
+const columnLogic = document.getElementById("columnLogic");
 const tableTitle = document.getElementById("tableTitle");
 const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
@@ -768,6 +770,7 @@ function handleLeagueChange(league) {
     return;
   }
   currentLeague = league;
+  clearColumnLogic();
   historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
@@ -801,6 +804,7 @@ function handleViewChange(view) {
     return;
   }
   currentView = view;
+  clearColumnLogic();
   updateViewUI();
   loadCurrentView();
 }

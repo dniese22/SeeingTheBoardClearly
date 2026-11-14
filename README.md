@@ -311,6 +311,10 @@ column; desktop matchups retain their single-line layout. The Matchup heading
 stays on one line. Column headings expand as needed to show every word, and
 the `(Implied = *)` portion of the Team Totals heading stays on one line.
 Table cells wrap between words rather than splitting them.
+Each table has a **Show Logic** button under each column. Select one to show
+its description below the table; selecting another replaces it. Hiding the
+selected column clears the description. W and L mean wins and losses, and
+bracketed values are average point margins. Asterisks mark implied team totals.
 
 On all three Betting History pages, rows start in alphabetical team order.
 Click a column heading to sort by its underlying percentage, points-for/against

@@ -330,6 +330,41 @@ h1 {
   color: #e5efff;
 }
 
+#metricsTable tfoot td {
+  padding: 6px 3px;
+}
+
+#metricsTable .column-logic-button {
+  padding: 4px 5px;
+  border: 1px solid #7186a4;
+  border-radius: 4px;
+  background: transparent;
+  color: #e5efff;
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#metricsTable .column-logic-button[aria-pressed="true"] {
+  background: #d3e6ff;
+  border-color: #d3e6ff;
+  color: #102344;
+}
+
+#metricsTable .column-logic-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.column-logic {
+  margin-top: 10px;
+  color: #e5efff;
+  font-size: 13px;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
 #metricsTable th:first-child,
 #metricsTable td:first-child:not([colspan]) {
   position: sticky;

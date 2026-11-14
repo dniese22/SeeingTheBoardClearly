@@ -106,6 +106,10 @@ function applyColumnVisibility() {
     if (header) {
       header.hidden = !visible;
     }
+    const footer = footerRow.children[index];
+    if (footer) {
+      footer.hidden = !visible;
+    }
     Array.from(tbody.querySelectorAll("tr")).forEach((row) => {
       const cell = row.children[index];
       if (cell) {
@@ -113,6 +117,7 @@ function applyColumnVisibility() {
       }
     });
   });
+  updateColumnLogic(columns);
 }
 
 function showAllColumns() {
@@ -152,6 +157,71 @@ function createCell(text, className = "") {
   }
   setCellContent(cell, text);
   return cell;
+}
+
+let selectedLogicKey = null;
+
+function clearColumnLogic() {
+  selectedLogicKey = null;
+  columnLogic.hidden = true;
+  columnLogic.replaceChildren();
+  footerRow.querySelectorAll("button").forEach((button) => {
+    button.setAttribute("aria-pressed", "false");
+  });
+}
+
+function updateColumnLogic(columns) {
+  const selected = columns.find((column) =>
+    column.key === selectedLogicKey &&
+    (column.type === "team" || column.type === "matchup" ||
+      columnVisibility.get(column.key) !== false)
+  );
+  if (!selected) {
+    clearColumnLogic();
+    return;
+  }
+  footerRow.querySelectorAll("button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.columnKey === selected.key));
+  });
+  columnLogic.textContent = `${selected.label}: ${getColumnExplanation(selected)}`;
+  columnLogic.hidden = false;
+}
+
+function getColumnExplanation(column) {
+  const history = currentView !== "futures";
+  const record = metricDisplayMode === "record";
+  switch (column.key) {
+    case "season": return "Season year";
+    case "team_name": return "Team name";
+    case "matchup": return "Away @ home";
+    case "win_pct":
+      return history
+        ? (record ? "Wins - losses" : "Wins / games")
+        : "Best win %; line; W - L";
+    case "over_pct":
+      if (!history) {
+        return record
+          ? "Each over record; line; [avg margin]"
+          : "Avg over %; line; [avg margin]";
+      }
+      return `${record ? (currentLeague === "MBB" ? "Over - under - push" : "Over - under")
+        : (currentLeague === "MBB" ? "Overs / non-push games" : "Overs / games")}; [avg points - line]`;
+    case "ats_pct":
+      if (!history) return "Best avg score margin; spread";
+      return `${record ? (currentLeague === "MBB" ? "Cover - miss - push" : "Covers - misses")
+        : "Covers / non-push games"}; ${currentLeague === "MBB"
+        ? "[avg ATS margin]" : "[avg score margin]"}`;
+    case "avg_points_for_against": return "Avg scored; avg allowed";
+    case "scoring_rank_off_def": return "Rank: scored high; allowed low";
+    case "ap_rank": return "AP poll rank";
+    case "conference": return "Team conference";
+    case "opponents_record": return "Sum of opp W - L";
+    case "implied_vs_average": return "Avg scored - team total";
+    case "team_score_totals": return "Team line; * = (total - spread) / 2";
+    case "combined_scored_vs_over": return "Away avg + home avg - total";
+    case "avg_for_vs_opp_against": return "Avg scored - opp avg allowed";
+    default: return "Source value";
+  }
 }
 
 function formatFuturesTeamName(team) {
@@ -543,6 +613,7 @@ function getColumnWidth(texts, context, minimumWidth) {
 function renderTable() {
   tbody.replaceChildren();
   headerRow.replaceChildren();
+  footerRow.replaceChildren();
   const columns = getTableColumns();
   const table = document.getElementById("metricsTable");
   table.classList.toggle(
@@ -607,6 +678,22 @@ function renderTable() {
     }
     th.dataset.columnKey = column.key;
     headerRow.appendChild(th);
+    const footer = document.createElement("td");
+    footer.dataset.columnKey = column.key;
+    const logicButton = document.createElement("button");
+    logicButton.type = "button";
+    logicButton.className = "column-logic-button";
+    logicButton.dataset.columnKey = column.key;
+    logicButton.textContent = "Show Logic";
+    logicButton.setAttribute("aria-label", `Show logic for ${column.label}`);
+    logicButton.setAttribute("aria-controls", "columnLogic");
+    logicButton.setAttribute("aria-pressed", "false");
+    logicButton.addEventListener("click", () => {
+      selectedLogicKey = column.key;
+      updateColumnLogic(getTableColumns());
+    });
+    footer.appendChild(logicButton);
+    footerRow.appendChild(footer);
   });
   const renderedMetrics = currentView === "futures" ? metrics : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
