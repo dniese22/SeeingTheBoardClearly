@@ -300,6 +300,11 @@ function getTableColumns() {
         type: "combined-scored-vs-over",
       },
       {
+        key: "scored_average_comparison",
+        label: "Avg Scored vs. Avg Scored",
+        type: "scored-average-comparison",
+      },
+      {
         key: "avg_for_vs_opp_against",
         label: "Avg Scored vs Opp Avg Allowed",
         type: "for-vs-opponent-against",
@@ -771,6 +776,7 @@ function handleLeagueChange(league) {
   }
   currentLeague = league;
   clearColumnLogic();
+  futuresSortDirection = null;
   historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
@@ -805,6 +811,7 @@ function handleViewChange(view) {
   }
   currentView = view;
   clearColumnLogic();
+  futuresSortDirection = null;
   updateViewUI();
   loadCurrentView();
 }

@@ -359,6 +359,10 @@ function buildFuturesMetrics(
       away_spread: formatBettingLine(bettingLine?.away_spread_close_line),
       home_spread: formatBettingLine(bettingLine?.home_spread_close_line),
       total_line: formatBettingLine(bettingLine?.total_line),
+      _scored_average_difference: calculateAverageDifference(
+        awayStats?.avg_points_for,
+        homeStats?.avg_points_for
+      ),
       _combined_scored_vs_over: calculateCombinedScoredVsOver(
         awayStats?.avg_points_for,
         homeStats?.avg_points_for,

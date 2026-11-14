@@ -69,6 +69,13 @@ points scored and subtracts the matchup's over/under line. A positive value is
 above the line; a negative value is below it. The averages use the selected
 Previous Games window. A dash indicates a missing team average or game total.
 
+**Avg Scored vs. Avg Scored** shows the team with the higher average points
+scored and its advantage, using the selected Previous Games window. Equal
+averages show a tie; missing averages show a dash. Click the heading to sort
+matchups by the advantage, largest first, and click again to reverse the
+order. Missing comparisons remain last; Futures initially retain their
+original order.
+
 ## College football
 
 The site has NFL and CFB tabs. CFB history is loaded with

@@ -219,6 +219,7 @@ function getColumnExplanation(column) {
     case "implied_vs_average": return "Avg scored - team total";
     case "team_score_totals": return "Team line; * = (total - spread) / 2";
     case "combined_scored_vs_over": return "Away avg + home avg - total";
+    case "scored_average_comparison": return "Higher avg scored; difference";
     case "avg_for_vs_opp_against": return "Avg scored - opp avg allowed";
     default: return "Source value";
   }
@@ -260,6 +261,16 @@ function getDisplayValue(row, column) {
   }
   if (column.type === "combined-scored-vs-over") {
     return formatAverageDifference(row._combined_scored_vs_over);
+  }
+  if (column.type === "scored-average-comparison") {
+    const difference = row._scored_average_difference;
+    if (difference === null || difference === undefined || !Number.isFinite(difference)) {
+      return "—";
+    }
+    const team = difference === 0 ? "TIE" : formatFuturesTeamName(
+      difference > 0 ? row.away_team : row.home_team
+    );
+    return `${team} ${formatAverageDifference(Math.abs(difference))}`;
   }
   if (column.type === "implied-vs-average") {
     const awayMarker = !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
@@ -509,6 +520,7 @@ function getWrappedLineCount(text, maxWidth, context) {
 }
 
 let historySort = { key: "team_name", rank: "offense", direction: "ascending" };
+let futuresSortDirection = null;
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
   "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record",
@@ -591,6 +603,25 @@ function selectHistorySort(key) {
   headerRow.querySelector(`th[data-column-key="${key}"] button`)?.focus();
 }
 
+function sortFuturesRows(rows) {
+  if (futuresSortDirection === null) return rows;
+  return [...rows].sort((a, b) => {
+    const first = historySortNumber(a._scored_average_difference);
+    const second = historySortNumber(b._scored_average_difference);
+    if (first === null && second !== null) return 1;
+    if (second === null && first !== null) return -1;
+    if (first === null || second === null) return 0;
+    const order = Math.abs(first) - Math.abs(second);
+    return futuresSortDirection === "ascending" ? order : -order;
+  });
+}
+
+function selectFuturesSort() {
+  futuresSortDirection = futuresSortDirection === "descending" ? "ascending" : "descending";
+  renderTable();
+  headerRow.querySelector('th[data-column-key="scored_average_comparison"] button')?.focus();
+}
+
 function getColumnWidth(texts, context, minimumWidth) {
   const content = texts.map(String);
   const widestText = Math.max(
@@ -645,29 +676,36 @@ function renderTable() {
     } else {
       content.textContent = column.label;
     }
-    if (currentView !== "futures" && historySortKeys.has(column.key)) {
+    const futuresSortable = currentView === "futures" && column.key === "scored_average_comparison";
+    if ((currentView !== "futures" && historySortKeys.has(column.key)) || futuresSortable) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "history-sort-button";
       button.appendChild(content);
-      const active = historySort.key === column.key;
-      const detail = column.key === "scoring_rank_off_def"
+      const active = futuresSortable ? futuresSortDirection !== null : historySort.key === column.key;
+      const direction = futuresSortable ? futuresSortDirection : historySort.direction;
+      const detail = futuresSortable
+        ? `${column.label}, ${direction === "descending" ? "ascending" : "descending"}`
+        : column.key === "scoring_rank_off_def"
         ? (active && historySort.rank === "offense" ? "defensive" : "offensive") + " rank"
         : `${column.label}, ${active
           ? (historySort.direction === "ascending" ? "descending" : "ascending")
           : defaultHistorySortDirection(column.key)}`;
       button.setAttribute("aria-label", `Sort by ${detail}`);
       button.title = `Sort by ${detail}`;
-      button.addEventListener("click", () => selectHistorySort(column.key));
+      button.addEventListener("click", () => {
+        if (futuresSortable) selectFuturesSort();
+        else selectHistorySort(column.key);
+      });
       th.appendChild(button);
       if (active) {
-        th.setAttribute("aria-sort", historySort.direction);
+        th.setAttribute("aria-sort", direction);
         const indicator = document.createElement("span");
         indicator.className = "history-sort-indicator";
         indicator.setAttribute("aria-hidden", "true");
         indicator.textContent = column.key === "scoring_rank_off_def"
           ? (historySort.rank === "offense" ? " Off" : " Def")
-          : historySort.direction === "ascending" ? " ↑" : " ↓";
+          : direction === "ascending" ? " ↑" : " ↓";
         button.appendChild(indicator);
         if (column.key === "scoring_rank_off_def") {
           th.setAttribute("aria-label", `Scoring Rank Off/Def, sorted by ${historySort.rank} rank`);
@@ -695,7 +733,7 @@ function renderTable() {
     footer.appendChild(logicButton);
     footerRow.appendChild(footer);
   });
-  const renderedMetrics = currentView === "futures" ? metrics : sortHistoryRows(metrics);
+  const renderedMetrics = currentView === "futures" ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
   );
