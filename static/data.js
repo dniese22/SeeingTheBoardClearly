@@ -224,6 +224,16 @@ function calculateAverageDifference(minuend, subtrahend) {
   return first - second;
 }
 
+function calculateCombinedScoredVsOver(awayAverage, homeAverage, totalLine) {
+  const away = calculateAverageDifference(awayAverage, 0);
+  const homeVsLine = calculateAverageDifference(homeAverage, totalLine);
+  if (away === null || homeVsLine === null) {
+    return null;
+  }
+  const difference = away + homeVsLine;
+  return Number.isFinite(difference) ? difference : null;
+}
+
 function addScoringRanks(rows) {
   const rankedRows = rows.map((row) => ({ ...row }));
   const seasons = new Map();
@@ -349,6 +359,11 @@ function buildFuturesMetrics(
       away_spread: formatBettingLine(bettingLine?.away_spread_close_line),
       home_spread: formatBettingLine(bettingLine?.home_spread_close_line),
       total_line: formatBettingLine(bettingLine?.total_line),
+      _combined_scored_vs_over: calculateCombinedScoredVsOver(
+        awayStats?.avg_points_for,
+        homeStats?.avg_points_for,
+        bettingLine?.total_line
+      ),
       away_implied_total: calculateImpliedTeamTotal(
         bettingLine?.total_line,
         bettingLine?.away_spread_close_line

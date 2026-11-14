@@ -188,6 +188,9 @@ function getDisplayValue(row, column) {
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
   }
+  if (column.type === "combined-scored-vs-over") {
+    return formatAverageDifference(row._combined_scored_vs_over);
+  }
   if (column.type === "implied-vs-average") {
     const awayMarker = !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
     const homeMarker = !row.home_actual_team_total && row.home_implied_vs_average != null ? "*" : "";

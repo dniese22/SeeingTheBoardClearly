@@ -293,6 +293,11 @@ function getTableColumns() {
         type: "team-score-totals",
       },
       {
+        key: "combined_scored_vs_over",
+        label: "Avg Combined Scored vs. Over",
+        type: "combined-scored-vs-over",
+      },
+      {
         key: "avg_for_vs_opp_against",
         label: "Avg Scored vs Opp Avg Allowed",
         type: "for-vs-opponent-against",

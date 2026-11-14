@@ -64,6 +64,11 @@ team's average points scored minus its opponent's average points allowed,
 using the selected Previous Games window. Either team's result is shown as a
 dash if one of its two averages is unavailable.
 
+**Avg Combined Scored vs. Over**, next to Team Totals, adds both teams' average
+points scored and subtracts the matchup's over/under line. A positive value is
+above the line; a negative value is below it. The averages use the selected
+Previous Games window. A dash indicates a missing team average or game total.
+
 ## College football
 
 The site has NFL and CFB tabs. CFB history is loaded with
