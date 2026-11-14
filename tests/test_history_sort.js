@@ -109,3 +109,27 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.equal(state.rank, "offense");
   assert.equal(state.direction, "ascending");
 }
+
+const apRows = [
+  {team: "Zulu", ap_rank: 25},
+  {team: "Alpha", ap_rank: 1},
+  {team: "Beta", ap_rank: "2"},
+  {team: "Unranked", ap_rank: null},
+  {team: "Invalid", ap_rank: 0},
+  {team: "Outside Poll", ap_rank: 26},
+  {team: "Fractional", ap_rank: 1.5},
+];
+for (const league of ["CFB", "MBB"]) {
+  context.currentLeague = league;
+  for (const location of ["overall", "home", "away"]) {
+    context.teamLocation = location;
+    context.resetSort();
+    assert.equal(context.clickSort("ap_rank").direction, "ascending");
+    assert.deepEqual(Array.from(context.sortHistoryRows(apRows).map(row => row.team)),
+      ["Alpha", "Beta", "Zulu", "Fractional", "Invalid", "Outside Poll", "Unranked"]);
+    assert.equal(context.clickSort("ap_rank").direction, "descending");
+    assert.deepEqual(Array.from(context.sortHistoryRows(apRows).map(row => row.team)),
+      ["Zulu", "Beta", "Alpha", "Fractional", "Invalid", "Outside Poll", "Unranked"]);
+    assert.equal(context.clickSort("ap_rank").direction, "ascending");
+  }
+}

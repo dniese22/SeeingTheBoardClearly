@@ -312,6 +312,8 @@ Click a column heading to sort by its underlying percentage, points-for/against
 ratio, or opponents' win/loss ratio, highest first; click it again to reverse
 the order. Team sorting also reverses on repeated clicks. Click Scoring Rank Off/Def
 once for offensive rank and again for defensive rank; rank 1 appears first.
+CFB and CBB Current AP Rank sorts No. 1 first on the first click and reverses
+on the next; unranked teams remain last.
 The selected Overall/Home/Away and Previous Games settings apply to the
 displayed metrics. A positive numerator with a zero denominator sorts as
 infinity. Missing values and undefined ratios remain last in either direction.

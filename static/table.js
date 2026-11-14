@@ -438,8 +438,13 @@ function getWrappedLineCount(text, maxWidth, context) {
 let historySort = { key: "team_name", rank: "offense", direction: "ascending" };
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
-  "avg_points_for_against", "scoring_rank_off_def", "opponents_record",
+  "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record",
 ]);
+
+function defaultHistorySortDirection(key) {
+  return ["team_name", "scoring_rank_off_def", "ap_rank"].includes(key)
+    ? "ascending" : "descending";
+}
 
 function historySortNumber(value) {
   if (value === null || value === undefined || value === "" ||
@@ -465,6 +470,11 @@ function historySortValue(row) {
     case "over_pct":
     case "ats_pct":
       return historySortNumber(getMetricValue(row, historySort.key));
+    case "ap_rank": {
+      const rank = historySortNumber(row.ap_rank);
+      return rank !== null && Number.isInteger(rank) && rank >= 1 && rank <= 25
+        ? rank : null;
+    }
     case "avg_points_for_against":
       return historySortRatio(getMetricValue(row, "avg_points_for"),
                               getMetricValue(row, "avg_points_against"));
@@ -499,8 +509,7 @@ function sortHistoryRows(rows) {
 function selectHistorySort(key) {
   const rank = key === "scoring_rank_off_def" &&
     historySort.key === key && historySort.rank === "offense" ? "defense" : "offense";
-  const defaultDirection = key === "team_name" || key === "scoring_rank_off_def"
-    ? "ascending" : "descending";
+  const defaultDirection = defaultHistorySortDirection(key);
   const direction = key !== "scoring_rank_off_def" && historySort.key === key
     ? (historySort.direction === "ascending" ? "descending" : "ascending")
     : defaultDirection;
@@ -572,7 +581,7 @@ function renderTable() {
         ? (active && historySort.rank === "offense" ? "defensive" : "offensive") + " rank"
         : `${column.label}, ${active
           ? (historySort.direction === "ascending" ? "descending" : "ascending")
-          : (column.key === "team_name" ? "ascending" : "descending")}`;
+          : defaultHistorySortDirection(column.key)}`;
       button.setAttribute("aria-label", `Sort by ${detail}`);
       button.title = `Sort by ${detail}`;
       button.addEventListener("click", () => selectHistorySort(column.key));
