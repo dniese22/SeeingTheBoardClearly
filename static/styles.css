@@ -511,12 +511,12 @@ td.metric-cell.val-green {
   color: #bbf7d0 !important;
 }
 
-#metricsTable td.prediction-yes {
+#metricsTable td.prediction-over {
   background: rgba(34, 197, 94, 0.22);
   color: #bbf7d0;
 }
 
-#metricsTable td.prediction-no {
+#metricsTable td.prediction-under {
   background: rgba(239, 68, 68, 0.22);
   color: #fecaca;
 }

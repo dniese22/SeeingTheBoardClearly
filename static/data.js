@@ -84,6 +84,15 @@ async function fetchPredictionHistory(league, season) {
   return data.games;
 }
 
+function predictGameTotal(awayFor, awayAgainst, homeFor, homeAgainst, total) {
+  const values = [awayFor, awayAgainst, homeFor, homeAgainst, total]
+    .map((value) => calculateAverageDifference(value, 0));
+  if (values.some((value) => value === null)) return null;
+  const projected = (values[0] + values[1] + values[2] + values[3]) / 2;
+  if (!Number.isFinite(projected)) return null;
+  return projected > values[4] ? "OVER" : "UNDER";
+}
+
 function calculatePredictionBets(games, league, lastN) {
   const ordered = [...games].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const priorByTeam = new Map();
@@ -105,19 +114,22 @@ function calculatePredictionBets(games, league, lastN) {
       const available = priorByTeam.get(team) ?? [];
       const previous = lastN === null ? available : available.slice(-lastN);
       if (!previous.length) return null;
-      const average = previous.reduce((sum, prior) =>
+      const pointsFor = previous.reduce((sum, prior) =>
         sum + (prior.home === team ? prior.home_score : prior.away_score), 0) / previous.length;
-      const overResults = previous.filter((prior) => prior.total !== null &&
-        (league !== "MBB" || prior.home_score + prior.away_score !== prior.total));
-      if (!overResults.length) return null;
-      const over = overResults.filter((prior) => prior.home_score + prior.away_score > prior.total).length / overResults.length;
-      return { average, over };
+      const pointsAgainst = previous.reduce((sum, prior) =>
+        sum + (prior.home === team ? prior.away_score : prior.home_score), 0) / previous.length;
+      return { pointsFor, pointsAgainst };
     });
-    if (stats.some((stat) => stat === null) ||
-        stats[0].average + stats[1].average <= game.total ||
-        (stats[0].over + stats[1].over) / 2 <= 0.5) continue;
+    if (stats.some((stat) => stat === null)) continue;
+    const prediction = predictGameTotal(
+      stats[0].pointsFor, stats[0].pointsAgainst,
+      stats[1].pointsFor, stats[1].pointsAgainst, game.total
+    );
+    if (prediction === null) continue;
     const difference = game.home_score + game.away_score - game.total;
-    bets.push({ home: game.home, away: game.away, outcome: difference > 0 ? "wins" : difference < 0 ? "losses" : "pushes" });
+    const outcome = difference === 0 ? "pushes"
+      : (difference > 0) === (prediction === "OVER") ? "wins" : "losses";
+    bets.push({ home: game.home, away: game.away, prediction, outcome });
   }
   return bets;
 }
@@ -429,6 +441,11 @@ function buildFuturesMetrics(
       _combined_scored_vs_over: calculateCombinedScoredVsOver(
         awayStats?.avg_points_for,
         homeStats?.avg_points_for,
+        bettingLine?.total_line
+      ),
+      _total_prediction: predictGameTotal(
+        awayStats?.avg_points_for, awayStats?.avg_points_against,
+        homeStats?.avg_points_for, homeStats?.avg_points_against,
         bettingLine?.total_line
       ),
       away_implied_total: calculateImpliedTeamTotal(

@@ -12,37 +12,38 @@ vm.runInContext(`
   globalThis.getTeamName = row => row.team;
   globalThis.getMetricKeys = () => ["over_pct"];
   globalThis.canonicalTeamCode = team => team;
-  globalThis.makeRow = (league, awayOver, homeOver, awayAvg, homeAvg, total) => {
+  globalThis.makeRow = (league, awayFor, awayAgainst, homeFor, homeAgainst, total) => {
     currentLeague = league;
     const game = {event_id: "1", away_team: "Away", home_team: "Home",
       away_team_id: 1, home_team_id: 2, total_line: total};
-    const stats = [{team: "Away", team_id: 1, over_pct: awayOver, avg_points_for: awayAvg},
-      {team: "Home", team_id: 2, over_pct: homeOver, avg_points_for: homeAvg}];
+    const stats = [{team: "Away", team_id: 1, avg_points_for: awayFor, avg_points_against: awayAgainst},
+      {team: "Home", team_id: 2, avg_points_for: homeFor, avg_points_against: homeAgainst}];
     return buildFuturesMetrics([game], stats, new Map([["1", {total_line: total}]]))[0];
   };
 `, context);
 
 for (const league of ["NFL", "CFB", "MBB"]) {
-  for (const [awayOver, homeOver, awayAvg, homeAvg, total, expected] of [
-    [0.6, 0.6, 28, 25, 45, "YES"],
-    [0.8, 0.4, 28, 25, 45, "YES"],
-    [0.6, 0.4, 28, 25, 45, "NO"],
-    [0.4, 0.4, 28, 25, 45, "NO"],
-    [0.6, 0.6, 20, 25, 45, "NO"],
-    [0.6, 0.6, 19, 25, 45, "NO"],
-    [null, 0.6, 28, 25, 45, "—"],
-    [0.6, null, 28, 25, 45, "—"],
-    [0.6, 0.6, null, 25, 45, "—"],
-    [0.6, 0.6, 28, 25, null, "—"],
+  for (const [awayFor, awayAgainst, homeFor, homeAgainst, total, expected] of [
+    [24, 21, 27, 23, 45.5, "OVER"],
+    [24, 21, 27, 23, 47.5, "UNDER"],
+    [24, 21, 27, 23, 48, "UNDER"],
+    [28, 10, 25, 10, 45, "UNDER"],
+    [0, 0, 0, 0, 0, "UNDER"],
+    [null, 21, 27, 23, 45, "—"],
+    [24, null, 27, 23, 45, "—"],
+    [24, 21, null, 23, 45, "—"],
+    [24, 21, 27, null, 45, "—"],
+    [24, 21, 27, 23, null, "—"],
+    [24, 21, 27, "", 45, "—"],
+    [24, 21, 27, Infinity, 45, "—"],
   ]) {
-    const row = context.makeRow(league, awayOver, homeOver, awayAvg, homeAvg, total);
+    const row = context.makeRow(league, awayFor, awayAgainst, homeFor, homeAgainst, total);
     assert.equal(context.getDisplayValue(row, {type: "over-prediction"}), expected, league);
   }
 }
-assert.equal(context.getDisplayValue({_combined_scored_vs_over: 2, over_pct: ""}, {type: "over-prediction"}), "—");
-assert.equal(context.getDisplayValue({_combined_scored_vs_over: 2, over_pct: 1.1}, {type: "over-prediction"}), "—");
-assert.equal(context.getPredictionCellClass("YES"), "prediction-yes");
-assert.equal(context.getPredictionCellClass("NO"), "prediction-no");
+assert.equal(context.getDisplayValue({}, {type: "over-prediction"}), "—");
+assert.equal(context.getPredictionCellClass("OVER"), "prediction-over");
+assert.equal(context.getPredictionCellClass("UNDER"), "prediction-under");
 assert.equal(context.getPredictionCellClass("—"), "");
 
 const game = (day, home, away, homeScore, awayScore, total, eligible = true) => ({
@@ -65,5 +66,29 @@ const tooRecent = [game(1, "A", "X", 60, 40, 90), game(2, "B", "Y", 60, 50, 100)
   {...game(3, "A", "B", 70, 40, 100), start: "2026-11-03T11:00:00Z"}];
 assert.equal(context.calculatePredictionBets(tooRecent, "NFL", null).length, 0);
 assert.equal(context.calculatePredictionBets(games.map((entry) => ({...entry, total: null})), "NFL", null).length, 0);
-assert.equal(context.calculatePredictionBets(games, "NFL", 1).length, 2);
+assert.equal(context.calculatePredictionBets(games, "NFL", 1).length, 3);
 assert.deepEqual({...context.calculatePredictionRecord(games, "MBB", null)}, {wins: 1, losses: 1, pushes: 1});
+const withoutPriorTotals = [
+  game(1, "A", "X", 60, 40, null),
+  game(1, "B", "Y", 60, 50, null),
+  game(3, "A", "B", 60, 50, 104),
+];
+assert.deepEqual(Array.from(context.calculatePredictionBets(withoutPriorTotals, "MBB", null),
+  (bet) => `${bet.prediction}:${bet.outcome}`), ["OVER:wins"]);
+
+const allOutcomes = [
+  games[0], games[1],
+  game(3, "A", "B", 60, 50, 104),
+  game(3, "A", "B", 50, 40, 104),
+  game(3, "A", "B", 54, 50, 104),
+  game(3, "A", "B", 60, 60, 130),
+  game(3, "A", "B", 70, 70, 130),
+  game(3, "A", "B", 65, 65, 130),
+];
+for (const league of ["NFL", "CFB", "MBB"]) {
+  const outcomes = context.calculatePredictionBets(allOutcomes, league, null);
+  assert.deepEqual(Array.from(outcomes, (bet) => `${bet.prediction}:${bet.outcome}`),
+    ["OVER:wins", "OVER:losses", "OVER:pushes", "UNDER:wins", "UNDER:losses", "UNDER:pushes"]);
+  assert.deepEqual({...context.calculatePredictionRecord(allOutcomes, league, null)},
+    {wins: 2, losses: 2, pushes: 2});
+}

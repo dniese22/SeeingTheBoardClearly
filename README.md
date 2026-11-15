@@ -81,23 +81,25 @@ away and home team. Games without a precise start time show "Time TBD" and
 sort last. Football start times appear after the next schedule-data refresh.
 
 The **Predictions** tab shows the same upcoming matchups and Previous Games
-window as Matchup Stats. **Will It Go Over** is YES only when the combined
-average points scored exceed the game total and the average of the two teams'
-Over percentages is greater than 50%. Otherwise it is NO; if either input is
-unavailable, it shows a dash. This is a statistical rule, not a guarantee.
-YES cells are green and NO cells are red. The Higher Than filter uses the same
+window as Matchup Stats. **Will It Go Over** calculates the projected total as
+`(away avg scored + away avg allowed + home avg scored + home avg allowed) / 2`.
+It shows OVER if the projected total exceeds the game total, and UNDER if it
+is equal to or below it. A missing average or game total shows a dash. This is
+a statistical rule, not a guarantee.
+OVER cells are green and UNDER cells are red. The Higher Than filter uses the same
 matchup percentages as Matchup Stats; its threshold can be adjusted on the
 Team or Matchup view.
 
 The prediction column heading shows an overall **If Followed:
 wins-losses-pushes** backtest for all available games in the league's current
 season, regardless of the visible team or conference filter. For each past
-game, the site reconstructs both historical teams' averages and Over rates
+game, the site reconstructs both historical teams' scoring and allowed averages
 using their games that started at least 24 hours earlier. The selected Previous
 Games window applies to those earlier games. If the original game total and
-both teams' inputs were available and the rule would have said YES, it counts
-one hypothetical Over bet: a win above the total, a loss below it, or a push
-at the total. Each game is counted once. NO does not imply an Under bet. The
+both teams' inputs were available, it counts one hypothetical bet on OVER or
+UNDER according to the rule. A pick wins when the final total is on the
+predicted side of the line, loses when it is on the opposite side, and pushes
+when the final total equals the line. Each game is counted once. The
 24-hour buffer conservatively excludes recent games to avoid using
 results that might not yet have been final; the export also excludes games
 started less than 24 hours before the data refresh.
@@ -106,7 +108,7 @@ Historical totals are the lines reported by the schedule sources or, for CBB,
 ESPN DraftKings closing lines or captured pregame lines. They are a backtest
 proxy, not proof of an available price or an actual bet. Games without a
 usable time, total, or sufficient prior statistics cannot be evaluated; CBB
-coverage in particular is incomplete. A 0-0-0 record means no qualifying bets
+coverage in particular is incomplete. A 0-0-0 record means no evaluable bets
 in the available data, not necessarily that none occurred. A dash means the
 history file is unavailable. The daily betting-data workflow refreshes these
 records along with the underlying statistics.

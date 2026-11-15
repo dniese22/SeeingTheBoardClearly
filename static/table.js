@@ -160,8 +160,8 @@ function createCell(text, className = "") {
 }
 
 function getPredictionCellClass(value) {
-  if (value.startsWith("YES")) return "prediction-yes";
-  if (value.startsWith("NO")) return "prediction-no";
+  if (value === "OVER") return "prediction-over";
+  if (value === "UNDER") return "prediction-under";
   return "";
 }
 
@@ -200,7 +200,7 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "YES if combined avg > line and avg over % > 50%. If Followed: league-wide current-season YES Over bets, W-L-P; each game counted once. Missing inputs excluded; prior games must start at least 24h earlier.";
+    case "will_go_over": return "OVER if (both teams' avg scored + avg allowed) / 2 > line; otherwise UNDER. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -286,10 +286,7 @@ function getDisplayValue(row, column) {
     return `${matchup}\n${formatFuturesStart(row)}`;
   }
   if (column.type === "over-prediction") {
-    const difference = historySortNumber(row._combined_scored_vs_over);
-    const over = historySortNumber(row.over_pct);
-    return difference === null || over === null || over < 0 || over > 1
-      ? "—" : difference > 0 && over > 0.5 ? "YES" : "NO";
+    return row._total_prediction ?? "—";
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
