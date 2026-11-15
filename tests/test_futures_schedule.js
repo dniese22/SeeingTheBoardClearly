@@ -1,0 +1,48 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const context = vm.createContext({console, Intl, Date});
+for (const file of ["data.js", "table.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "static", file), "utf8"), context);
+}
+vm.runInContext(`
+  globalThis.currentView = "futures";
+  globalThis.narrowTableViewport = {matches: false};
+  globalThis.getTeamName = row => row.team;
+  globalThis.getMetricKeys = () => [];
+  globalThis.canonicalTeamCode = team => team;
+  globalThis.wrapTeamWords = team => team.replace(/\s+/g, "\\n");
+  globalThis.headerRow = {querySelector: () => ({focus() {}})};
+  renderTable = () => {};
+  globalThis.makeRow = (league, away, home, start) => {
+    currentLeague = league;
+    return buildFuturesMetrics([{away_team: away, home_team: home,
+      away_team_id: 1, home_team_id: 2, commence_time: start}], [])[0];
+  };
+`, context);
+
+for (const league of ["NFL", "CFB", "MBB"]) {
+  const rows = [
+    context.makeRow(league, "Zulu", "Home", "2026-11-15T20:00:00Z"),
+    context.makeRow(league, "Charlie", "Home", null),
+    context.makeRow(league, "Beta", "Home", "2026-11-15T18:00:00Z"),
+    context.makeRow(league, "Alpha", "Home", "2026-11-15T13:00:00-05:00"),
+    context.makeRow(league, "Delta", "Home", "2026-11-15"),
+  ];
+  assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
+    ["Alpha", "Beta", "Zulu", "Charlie", "Delta"]);
+  assert.deepEqual(rows.map(row => row.away_team), ["Zulu", "Charlie", "Beta", "Alpha", "Delta"]);
+  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /Nov 15/);
+  assert.match(context.getDisplayValue(rows[1], {type: "matchup"}), /Time TBD/);
+  assert.match(context.getDisplayValue(rows[4], {type: "matchup"}), /Time TBD/);
+  const unknown = context.buildFuturesMetrics(
+    [{away_team: "Away", home_team: "Home", commence_time: "2026-11-15T20:00:00Z", start_time_tbd: true}],
+    []
+  )[0];
+  assert.match(context.getDisplayValue(unknown, {type: "matchup"}), /Time TBD/);
+  context.narrowTableViewport.matches = true;
+  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /\n@\n/);
+  context.narrowTableViewport.matches = false;
+}

@@ -68,7 +68,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
       context.makeRow(league, 22, 20, null),
     ];
     context.resetFuturesSort();
-    assert.equal(context.sortFuturesRows(rows), rows);
+    assert.notEqual(context.sortFuturesRows(rows), rows);
     context.clickFuturesSort();
     assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row._scored_average_difference),
       [20, -2, 2, 0, null]);

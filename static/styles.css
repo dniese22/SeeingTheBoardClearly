@@ -476,6 +476,14 @@ h1 {
   line-clamp: unset;
 }
 
+#metricsTable td[data-column-key="matchup"] .cell-content {
+  display: block;
+  overflow: visible;
+  white-space: pre-line;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
 @media (max-width: 600px) {
   #metricsTable [data-column-key="matchup"] .cell-content {
     white-space: pre-line;

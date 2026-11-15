@@ -193,7 +193,7 @@ function getColumnExplanation(column) {
   switch (column.key) {
     case "season": return "Season year";
     case "team_name": return "Team name";
-    case "matchup": return "Away @ home";
+    case "matchup": return "Away @ home; local start time";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -237,6 +237,25 @@ function formatFuturesWinRecord(row, side) {
   return `[${formatRecord(row[`win_${side}_wins`], row[`win_${side}_losses`])}]`;
 }
 
+function futuresStartTimestamp(row) {
+  const value = row._commence_time;
+  if (typeof value !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) {
+    return null;
+  }
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function formatFuturesStart(row) {
+  const timestamp = futuresStartTimestamp(row);
+  if (timestamp === null) return "Time TBD";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    timeZoneName: "short",
+  }).format(timestamp);
+}
+
 function getDisplayValue(row, column) {
   if (column.type === "season") {
     return row.season === null || row.season === undefined
@@ -244,17 +263,20 @@ function getDisplayValue(row, column) {
       : formatSeasonLabel(row.season);
   }
   if (column.type === "matchup") {
+    let matchup;
     if (currentLeague === "MBB") {
       const away = String(row.away_team ?? "—");
       const home = String(row.home_team ?? "—");
-      return narrowTableViewport.matches
+      matchup = narrowTableViewport.matches
         ? `${wrapTeamWords(away)}\n@\n${wrapTeamWords(home)}`
         : `${away}\n@\n${home}`;
+    } else {
+      matchup = String(row.matchup ?? "—");
+      if (narrowTableViewport.matches) {
+        matchup = matchup.replace(" @ ", "\n@\n");
+      }
     }
-    const matchup = String(row.matchup ?? "—");
-    return narrowTableViewport.matches
-      ? matchup.replace(" @ ", "\n@\n")
-      : matchup;
+    return `${matchup}\n${formatFuturesStart(row)}`;
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -604,8 +626,15 @@ function selectHistorySort(key) {
 }
 
 function sortFuturesRows(rows) {
-  if (futuresSortDirection === null) return rows;
   return [...rows].sort((a, b) => {
+    if (futuresSortDirection === null) {
+      const first = futuresStartTimestamp(a);
+      const second = futuresStartTimestamp(b);
+      if (first === null && second !== null) return 1;
+      if (second === null && first !== null) return -1;
+      if (first !== second) return first - second;
+      return String(a.matchup ?? "").localeCompare(String(b.matchup ?? ""), undefined, { sensitivity: "base" });
+    }
     const first = historySortNumber(a._scored_average_difference);
     const second = historySortNumber(b._scored_average_difference);
     if (first === null && second !== null) return 1;

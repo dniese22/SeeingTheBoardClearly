@@ -354,6 +354,7 @@ function buildFuturesMetrics(
       matchup: `${awayTeam} @ ${homeTeam}`,
       away_team: awayTeam,
       home_team: homeTeam,
+      _commence_time: game.start_time_tbd === true ? null : game.commence_time ?? null,
       away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
       home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),
       away_spread: formatBettingLine(bettingLine?.away_spread_close_line),

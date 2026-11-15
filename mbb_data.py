@@ -408,6 +408,8 @@ def _upcoming_schedule(
             "home_team": str(home),
             "away_team": str(away),
         }
+        if row.get("time_valid") is False:
+            game["start_time_tbd"] = True
         if game_id in games and games[game_id] != game:
             raise ValueError(f"Conflicting MBB schedule entries for game {game_id}.")
         games[game_id] = game

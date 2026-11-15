@@ -1,8 +1,8 @@
 # SeeingTheBoardClear
 This repository is for code for a website to view betting trends.
 
-NFL Betting History is maintained from the 2016 season onward, and CFB
-Betting History from the 2023 season onward. Seasonal data pulls and exports
+NFL Team Stats is maintained from the 2016 season onward, and CFB
+Team Stats from the 2023 season onward. Seasonal data pulls and exports
 use those cutoffs.
 
 The static frontend keeps shared state and event handlers in `static/app.js`,
@@ -32,7 +32,7 @@ be replaced by another run; check the results and rerun if necessary.
 
 GitHub Actions runs hourly at the top of each UTC hour to fetch public NFL
 moneyline, spread, and total odds from ESPN for each team's next unstarted game.
-The same workflow refreshes the Betting Futures matchup list, so it includes
+The same workflow refreshes the Matchup Stats matchup list, so it includes
 each team's next game even when teams have byes or their next games fall in
 different weeks. GitHub may delay scheduled workflow starts, and the new data
 appears on the site after the workflow and Pages deployment complete. No API
@@ -42,24 +42,24 @@ The exporter is implemented in `nfl_betting_lines.py`, which `main.py` calls.
 It saves `nflBettingLines.csv` in the repository root,
 `pulled_data/nflBettingLines.csv`, and `static/nflBettingLines.csv`. GitHub
 Actions commits the generated CSVs and deploys the static copy to GitHub Pages.
-The Betting Futures table shows the selected team's opening moneyline in
+The Matchup Stats table shows the selected team's opening moneyline in
 parentheses beside Win, the game total in parentheses beside the Over
 percentage or record, and the selected team's spread in parentheses beside
-Cover ATS. Record is the default display in both tables. Futures Over records
+Cover ATS. Record is the default display in both tables. Matchup Stats Over records
 identify the away and home teams by their abbreviations. Over and Cover ATS
 also show bracketed average point differences:
 game total minus total line, and team score minus opponent score, respectively.
-In Futures Record mode, the over/under line and its average point difference
+In Matchup Stats Record mode, the over/under line and its average point difference
 share a dedicated final line in the Over cell.
 Positive values indicate points above the total or points outscored. These
-averages follow the Previous Games slider and, in Betting History, the
-Overall/Home/Away selection. Futures Over averages the two teams' total-line
-differences; Futures Cover ATS selects the team with the higher historical
+averages follow the Previous Games slider and, in Team Stats, the
+Overall/Home/Away selection. Matchup Stats Over averages the two teams' total-line
+differences; Matchup Stats Cover ATS selects the team with the higher historical
 scoring differential and shows that team's scoring difference. A dash means
 ESPN has not published a line for that matchup. The FastAPI app also fetches
 lines when it starts.
 
-For NFL, CFB, and MBB Futures, **Avg Scored vs Opp Avg Allowed** shows each
+For NFL, CFB, and MBB Matchup Stats, **Avg Scored vs Opp Avg Allowed** shows each
 team's average points scored minus its opponent's average points allowed,
 using the selected Previous Games window. Either team's result is shown as a
 dash if one of its two averages is unavailable.
@@ -73,8 +73,12 @@ Previous Games window. A dash indicates a missing team average or game total.
 scored and its advantage, using the selected Previous Games window. Equal
 averages show a tie; missing averages show a dash. Click the heading to sort
 matchups by the advantage, largest first, and click again to reverse the
-order. Missing comparisons remain last; Futures initially retain their
-original order.
+order. Missing comparisons remain last.
+
+Matchups show their scheduled start date and time in the viewer's
+local time zone. Matchups initially sort by start time, then alphabetically by
+away and home team. Games without a precise start time show "Time TBD" and
+sort last. Football start times appear after the next schedule-data refresh.
 
 ## College football
 
@@ -88,7 +92,7 @@ active season, AP Top 25 uses the exact current poll; for historical seasons,
 it shows teams ranked in the AP Top 25 during that season. Current AP Rank
 comes from sportsdataverse-py's live ESPN AP poll feed and is shown for the
 active season; historical season rows do not have a current rank.
-In CFB Betting History, two-word team names wrap onto separate lines, and the
+In CFB Team Stats, two-word team names wrap onto separate lines, and the
 Team column is sized to the wider word.
 
 ## Men's college basketball
@@ -96,9 +100,9 @@ Team column is sized to the wider word.
 The site also has a **CBB** tab for men's NCAA Division I basketball. SportsDataverse
 schedule data provides 2026-27 final scores for Division I teams. The MBB
 Teams filter defaults to the current AP Top 25 and can select all teams or
-any conference. MBB History shows each team's conference and current AP rank,
+any conference. MBB Team Stats shows each team's conference and current AP rank,
 or a dash when unavailable. Common conference names are abbreviated; other
-names wrap one word per line. In Futures, the filter selects teams whose next
+names wrap one word per line. In Matchup Stats, the filter selects teams whose next
 games appear.
 Conference membership and AP rankings are refreshed with the basketball
 exports; rankings come from the current-season ESPN AP poll.
@@ -108,7 +112,7 @@ are calculated from final scores regardless of odds availability. Over and
 Cover ATS are calculated using DraftKings total and spread lines. Previously
 captured pregame lines are retained; missing lines for completed games are
 backfilled from ESPN's DraftKings closing markets where available.
-History supports Overall, Home, and Away splits; the Previous Games window is
+Team Stats supports Overall, Home, and Away splits; the Previous Games window is
 selected before the split. Records show pushes as a third number when present,
 and percentages exclude pushes. Bracketed Over and ATS differences are the
 average result relative to the saved total or team spread.
@@ -117,24 +121,24 @@ Scoring Rank Off/Def ranks all Division I teams by average points scored
 window and Overall/Home/Away split. Ties share a rank and skip the subsequent
 positions; teams without games in the selected split show a dash. These are
 unadjusted scoring ranks, not KenPom efficiency rankings.
-NFL and CFB History also show Scoring Rank Off/Def immediately after average
+NFL and CFB Team Stats also show Scoring Rank Off/Def immediately after average
 points. Rankings use the same scoring, ties, Previous Games window, and
 Overall/Home/Away rules. NFL ranks its available NFL teams; CFB ranks the
 available Power 4 and AP Top 25 teams in the data, not all FBS teams. A dash
 indicates no available average for that split. Rankings are calculated per
 season before team or conference filters are applied.
-The NFL, CFB, and MBB Futures Win columns include the selected team's win-loss
+The NFL, CFB, and MBB Matchup Stats Win columns include the selected team's win-loss
 record in brackets, using the selected Previous Games window. When the win
 percentages are tied, both teams' records are shown; unavailable records
 appear as `[—]`.
-The rightmost History column sums each opponent's full-season win-loss record
+The rightmost Team Stats column sums each opponent's full-season win-loss record
 for every matchup in the selected Previous Games window, counting repeat
 opponents once per game. Like NFL and CFB, this column remains overall when
 Home or Away is selected. Records for non-Division I opponents may be
 incomplete because they use only games present in the MBB schedule feed;
 teams with no available opponent records show a dash.
 
-MBB Futures shows the next scheduled matchup for each Division I team,
+MBB Matchup Stats shows the next scheduled matchup for each Division I team,
 deduplicating games that are next for both teams. The existing AP Top 25,
 conference, and all-team filters select whose next games appear; AP Top 25
 remains the default. The
@@ -145,7 +149,7 @@ Basketball Schedule** workflow refreshes it at 04:00, 10:00, 16:00, and 22:00 UT
 be run manually without an odds API key. The daily data and MBB odds workflows
 also refresh the schedule when they succeed.
 
-MBB Futures follows the CFB Futures calculations and columns, using available
+MBB Matchup Stats follows the CFB Matchup Stats calculations and columns, using available
 DraftKings moneylines, spreads, and totals. A missing betting line shows a dash
 without removing the matchup. Win selects the team with the higher
 historical win percentage; Cover ATS selects the higher scoring differential.
@@ -156,12 +160,12 @@ Totals (Implied = *) and Average vs. Team Total columns mark each implied
 total and its corresponding average difference with an asterisk. Average
 differences use the selected Previous Games window. Missing lines or
 statistics are shown as dashes.
-MBB History wraps team names one word per line and sizes the Team column to
-the widest word. In MBB Futures, the matchup lists the away team above the
+MBB Team Stats wraps team names one word per line and sizes the Team column to
+the widest word. In MBB Matchup Stats, the matchup lists the away team above the
 home team; on phone-sized screens, names wrap one word per line and the
-Matchup column fits the widest word. Other Futures cells show only the last
+Matchup column fits the widest word. Other Matchup Stats cells show only the last
 word of each team name; the full names remain in Matchup. The Risk Scale and Higher Than filter apply to Win, Over, and
-Cover ATS percentages in History and follows the same Futures filtering and
+Cover ATS percentages in Team Stats and follows the same Matchup Stats filtering and
 coloring rules as NFL and CFB.
 
 The **Update Men's Basketball Odds** workflow runs at 10:30 and 22:30 UTC and
@@ -178,7 +182,7 @@ available DraftKings moneylines, spreads, and game totals for scheduled games
 within seven days, matching ESPN game and team IDs and start times to the
 published schedule. It does not collect actual team totals or historical
 snapshots. Available ESPN fields take precedence over the existing odds feeds
-in Futures; missing fields fall back to those feeds. Coverage is incomplete,
+in Matchup Stats; missing fields fall back to those feeds. Coverage is incomplete,
 and the undocumented ESPN feed or its markets may change. A failed ESPN refresh
 retains the previous odds file while the schedule can still be published.
 
@@ -234,7 +238,7 @@ CFB JSON is exported under `static/data/cfb/`, separately from the NFL data.
 **Update CFB Betting Lines** workflow fetches current matchup odds from ESPN's
 public summary endpoint and publishes `static/cfbBettingLines.csv`. The CFB
 odds feed is undocumented and may change or omit lines for some games; a
-matchup without odds remains in Futures with blank line values. The workflow
+matchup without odds remains in Matchup Stats with blank line values. The workflow
 also uses the `ODDS_API_KEY` Actions secret to request DraftKings team totals
 from The Odds API. It matches upcoming events to the CFB schedule and requests
 up to three games per UTC day, prioritizing games not yet checked, then kickoff
@@ -294,15 +298,15 @@ JSON exporters
 stop with an error before writing any file larger than 90 MiB, below GitHub's
 100 MB per-file limit.
 
-Betting History also includes an Avg Points For/Against column after Cover ATS,
+Team Stats also includes an Avg Points For/Against column after Cover ATS,
 displaying the two averages on separate lines as `For: points for` and
 `Against: points against`. These averages
 follow the Previous Games slider and the Overall/Home/Away selection, and are
 not included in Risk Scale coloring or the Higher Than filter.
-The final Betting History column, Overall Record of Opponents, sums the
+The final Team Stats column, Overall Record of Opponents, sums the
 full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
-NFL and CFB Betting Futures use available DraftKings team totals and otherwise fall
+NFL and CFB Matchup Stats use available DraftKings team totals and otherwise fall
 back independently for each team to an implied total, calculated from the game
 total and signed spread: `(game total - team spread) / 2`. The Team Totals
 (Implied = *) and Average vs. Team Total columns mark each implied total and
@@ -311,10 +315,11 @@ team's displayed total from its historical average points scored. Missing
 actual lines and missing inputs for an implied total show a dash.
 The visible-column controls use compact labels such as `Avg Points F/A` and
 `Avg vs. Team Total`.
-Table cells show no more than three lines of content. On narrow screens, the
+Most table cells show no more than three lines of content. On narrow screens, the
 Team or Matchup column stays fixed while the remaining columns scroll horizontally.
-In the Futures table on phones, team abbreviations stack within a compact Matchup
-column; desktop matchups retain their single-line layout. The Matchup heading
+In the Matchup Stats table on phones, team abbreviations stack within a compact Matchup
+column; football matchups appear on one line on desktop, with the start time
+below. The Matchup heading
 stays on one line. Column headings expand as needed to show every word, and
 the `(Implied = *)` portion of the Team Totals heading stays on one line.
 Table cells wrap between words rather than splitting them.
@@ -323,7 +328,7 @@ its description below the table; selecting another replaces it. Hiding the
 selected column clears the description. W and L mean wins and losses, and
 bracketed values are average point margins. Asterisks mark implied team totals.
 
-On all three Betting History pages, rows start in alphabetical team order.
+On all three Team Stats tables, rows start in alphabetical team order.
 Click a column heading to sort by its underlying percentage, points-for/against
 ratio, or opponents' win/loss ratio, highest first; click it again to reverse
 the order. Team sorting also reverses on repeated clicks. Click Scoring Rank Off/Def
@@ -333,7 +338,7 @@ on the next; unranked teams remain last.
 The selected Overall/Home/Away and Previous Games settings apply to the
 displayed metrics. A positive numerator with a zero denominator sorts as
 infinity. Missing values and undefined ratios remain last in either direction.
-Ties use team name order; Futures matchups are not reordered.
+Ties use team name order; this sorting does not change Matchup Stats.
 
 You can run the workflow manually from the repository's **Actions** tab by
 selecting **Update NFL Betting Lines → Run workflow**. ESPN's summary endpoint
@@ -344,12 +349,12 @@ fails instead of publishing an empty odds CSV when no lines are returned.
 
 ## NFL team score totals
 
-The NFL **Betting Futures** table shows SportsGameOdds' DraftKings team score
+The NFL **Matchup Stats** table shows SportsGameOdds' DraftKings team score
 total (over/under) line for each team's next-game matchup. The exporter requests
 only the home- and away-team full-game score over/under outcomes and writes
 DraftKings' bookmaker-specific lines to `static/nflTeamTotals.json`. It does
 not substitute provider consensus values when a DraftKings line is unavailable.
-NFL Futures falls back independently to a marked implied total when a
+NFL Matchup Stats falls back independently to a marked implied total when a
 DraftKings team total is missing and a game total and team spread are available.
 The average vs. team total column compares each team's historical points
 scored with the actual or implied line and marks implied comparisons. The daily **Update NFL Team Totals** workflow

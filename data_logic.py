@@ -213,6 +213,7 @@ def get_next_week_games(
         {
             "away_team": selected["game"]["away_team"],
             "home_team": selected["game"]["home_team"],
+            "commence_time": selected["game"]["kickoff_utc"].isoformat(),
         }
         for selected in selected_games
     ]

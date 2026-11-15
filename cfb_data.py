@@ -42,6 +42,7 @@ def canonicalize_schedules(schedules: pl.DataFrame) -> pl.DataFrame:
         "result": ("result",),
         "week": ("week", "week_number"),
         "gameday": ("start_date", "kickoff_utc", "gameday", "game_date", "date"),
+        "start_time_tbd": ("start_time_tbd",),
         "event_id": ("event_id", "espn_id", "game_id", "id"),
     }
 
@@ -370,6 +371,11 @@ def _current_futures(
                 "home_ap_rank": game.get("home_ap_rank"),
                 "week": game.get("week"),
                 "gameday": str(game["gameday"])[:10] if game.get("gameday") else None,
+                "commence_time": (
+                    game["kickoff_utc"].isoformat()
+                    if len(str(game["gameday"]).strip()) > 10
+                    and game.get("start_time_tbd") is not True else None
+                ),
             }
         )
     games.sort(key=lambda game: (game["gameday"] or "", game["away_team"]))
