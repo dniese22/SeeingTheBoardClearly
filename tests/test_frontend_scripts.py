@@ -52,6 +52,7 @@ class FrontendScriptTests(unittest.TestCase):
         self.assertEqual(parser.text_by_id["tableTitle"].strip(), "Team Stats")
         self.assertEqual(parser.text_by_id["percentagesViewButton"].strip(), "Team")
         self.assertEqual(parser.text_by_id["futuresViewButton"].strip(), "Matchup")
+        self.assertEqual(parser.text_by_id["predictionsViewButton"].strip(), "Predictions")
 
 
 if __name__ == "__main__":

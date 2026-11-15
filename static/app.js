@@ -6,7 +6,9 @@ const columnLogic = document.getElementById("columnLogic");
 const tableTitle = document.getElementById("tableTitle");
 const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
+const predictionsViewButton = document.getElementById("predictionsViewButton");
 const teamLocationToggle = document.getElementById("teamLocationToggle");
+const valueModeToggle = document.getElementById("valueModeToggle");
 const overallLocationButton = document.getElementById("overallLocationButton");
 const homeLocationButton = document.getElementById("homeLocationButton");
 const awayLocationButton = document.getElementById("awayLocationButton");
@@ -274,6 +276,13 @@ function getMetricKeys(rows) {
 function getTableColumns() {
   const columns = [];
 
+  if (currentView === "predictions") {
+    return [
+      { key: "matchup", label: "Matchup", type: "matchup" },
+      { key: "will_go_over", label: "Will It Go Over", type: "over-prediction" },
+    ];
+  }
+
   if (currentLeague === "MBB" && currentView !== "futures") {
     return getMbbHistoryColumns();
   }
@@ -503,26 +512,30 @@ function teamMatchesFilter(row) {
 }
 
 function updateViewUI() {
-  const futuresView = currentView === "futures";
+  const matchupView = currentView !== "percentages";
+  const predictionsView = currentView === "predictions";
   const isMbb = currentLeague === "MBB";
-  tableTitle.textContent = futuresView ? "Matchup Stats" : "Team Stats";
+  tableTitle.textContent = predictionsView ? "Matchup Predictions"
+    : matchupView ? "Matchup Stats" : "Team Stats";
   percentagesViewButton.setAttribute(
     "aria-pressed",
     String(currentView === "percentages")
   );
-  futuresViewButton.setAttribute("aria-pressed", String(futuresView));
+  futuresViewButton.setAttribute("aria-pressed", String(currentView === "futures"));
+  predictionsViewButton.setAttribute("aria-pressed", String(predictionsView));
   gamesCard.hidden = false;
   riskCard.hidden = false;
   metricControls.hidden = false;
+  valueModeToggle.hidden = predictionsView;
   columnVisibilityPanel.hidden = false;
-  teamControl.hidden = futuresView;
-  seasonControl.hidden = futuresView;
+  teamControl.hidden = matchupView;
+  seasonControl.hidden = matchupView;
   bettingViewToggle.hidden = false;
   highPercentageToggle.hidden = false;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
   mbbTeamFilterControl.hidden = !isMbb;
-  teamLocationToggle.hidden = futuresView;
-  seasonSelect.disabled = !futuresView && selectedTeam !== "";
+  teamLocationToggle.hidden = matchupView;
+  seasonSelect.disabled = !matchupView && selectedTeam !== "";
   nflTab.setAttribute("aria-selected", String(currentLeague === "NFL"));
   cfbTab.setAttribute("aria-selected", String(currentLeague === "CFB"));
   mbbTab.setAttribute("aria-selected", String(isMbb));
@@ -587,11 +600,11 @@ async function loadCurrentView() {
   const version = ++requestVersion;
   const view = currentView;
   const league = currentLeague;
-  const team = view !== "futures" ? selectedTeam : "";
+  const team = view === "percentages" ? selectedTeam : "";
   const season = Number(seasonSelect.value);
 
   try {
-    if (view === "futures") {
+    if (view !== "percentages") {
       statusEl.textContent = "Loading betting futures...";
       if (league === "MBB") {
         await loadMbbFutures(version, view, league);
@@ -704,7 +717,8 @@ async function loadCurrentView() {
           ? ` CFB team totals unavailable: ${teamTotalsError.message}. Using other available lines and implied totals.`
           : ` NFL team totals unavailable: ${teamTotalsError.message}. Using implied totals when possible.`
         : "";
-      const impliedNote = " * indicates an implied total and its corresponding average difference.";
+      const impliedNote = view === "predictions"
+        ? "" : " * indicates an implied total and its corresponding average difference.";
       statusEl.textContent = metrics.length
         ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;
@@ -870,6 +884,9 @@ percentagesViewButton.addEventListener("click", () => {
 });
 futuresViewButton.addEventListener("click", () => {
   handleViewChange("futures");
+});
+predictionsViewButton.addEventListener("click", () => {
+  handleViewChange("predictions");
 });
 overallLocationButton.addEventListener("click", () => {
   handleTeamLocationChange("overall");

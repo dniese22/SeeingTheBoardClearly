@@ -80,6 +80,13 @@ local time zone. Matchups initially sort by start time, then alphabetically by
 away and home team. Games without a precise start time show "Time TBD" and
 sort last. Football start times appear after the next schedule-data refresh.
 
+The **Predictions** tab shows the same upcoming matchups and Previous Games
+window as Matchup Stats. **Will It Go Over** is YES only when the combined
+average points scored exceed the game total and the average of the two teams'
+Over percentages is greater than 50%. Otherwise it is NO; if either input is
+unavailable, it shows a dash. This is a statistical rule, not a guarantee.
+The Higher Than filter uses the same matchup percentages as Matchup Stats.
+
 ## College football
 
 The site has NFL and CFB tabs. CFB history is loaded with

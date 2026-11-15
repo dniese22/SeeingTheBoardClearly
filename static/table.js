@@ -188,12 +188,13 @@ function updateColumnLogic(columns) {
 }
 
 function getColumnExplanation(column) {
-  const history = currentView !== "futures";
+  const history = currentView === "percentages";
   const record = metricDisplayMode === "record";
   switch (column.key) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
+    case "will_go_over": return "YES if combined avg > line and avg over % > 50%";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -226,7 +227,7 @@ function getColumnExplanation(column) {
 }
 
 function formatFuturesTeamName(team) {
-  if (currentLeague !== "MBB" || currentView !== "futures") {
+  if (currentLeague !== "MBB" || currentView === "percentages") {
     return team;
   }
   const words = String(team ?? "—").trim().split(/\s+/);
@@ -277,6 +278,12 @@ function getDisplayValue(row, column) {
       }
     }
     return `${matchup}\n${formatFuturesStart(row)}`;
+  }
+  if (column.type === "over-prediction") {
+    const difference = historySortNumber(row._combined_scored_vs_over);
+    const over = historySortNumber(row.over_pct);
+    if (difference === null || over === null || over < 0 || over > 1) return "—";
+    return difference > 0 && over > 0.5 ? "YES" : "NO";
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -678,19 +685,19 @@ function renderTable() {
   const table = document.getElementById("metricsTable");
   table.classList.toggle(
     "cfb-history",
-    currentLeague === "CFB" && currentView !== "futures"
+    currentLeague === "CFB" && currentView === "percentages"
   );
   table.classList.toggle(
     "cfb-futures",
-    currentLeague === "CFB" && currentView === "futures"
+    currentLeague === "CFB" && currentView !== "percentages"
   );
   table.classList.toggle(
     "mbb-history",
-    currentLeague === "MBB" && currentView !== "futures"
+    currentLeague === "MBB" && currentView === "percentages"
   );
   table.classList.toggle(
     "mbb-futures",
-    currentLeague === "MBB" && currentView === "futures"
+    currentLeague === "MBB" && currentView !== "percentages"
   );
   columns.forEach((column) => {
     const th = document.createElement("th");
@@ -706,7 +713,7 @@ function renderTable() {
       content.textContent = column.label;
     }
     const futuresSortable = currentView === "futures" && column.key === "scored_average_comparison";
-    if ((currentView !== "futures" && historySortKeys.has(column.key)) || futuresSortable) {
+    if ((currentView === "percentages" && historySortKeys.has(column.key)) || futuresSortable) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "history-sort-button";
@@ -762,7 +769,7 @@ function renderTable() {
     footer.appendChild(logicButton);
     footerRow.appendChild(footer);
   });
-  const renderedMetrics = currentView === "futures" ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
+  const renderedMetrics = currentView !== "percentages" ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
   );
@@ -790,7 +797,7 @@ function renderTable() {
     );
     if (
       (currentLeague === "CFB" || currentLeague === "MBB") &&
-      currentView !== "futures" &&
+      currentView === "percentages" &&
       (column.type === "team" ||
         (currentLeague === "MBB" && column.type === "conference"))
     ) {
@@ -856,7 +863,7 @@ function renderTable() {
     const cell = document.createElement("td");
     cell.colSpan = columns.length;
     cell.textContent =
-      currentView === "futures"
+      currentView !== "percentages"
         ? "No upcoming matchups found."
         : historicalView
           ? `No historical statistics found for ${selectedTeam}.`
@@ -870,6 +877,13 @@ function renderTable() {
   displayRows.forEach((values, rowIndex) => {
     const data = renderedMetrics[rowIndex];
     const row = document.createElement("tr");
+    if (currentView === "predictions") {
+      row.dataset.predictionRisk = "true";
+      for (const key of ["win_pct", "over_pct", "ats_pct"]) {
+        const percentage = getPercentageValue(data[key]);
+        row.dataset[key] = percentage === null ? "" : String(percentage);
+      }
+    }
     columns.forEach((column, columnIndex) => {
       const value = values[columnIndex];
       const percentageColumn =
@@ -920,13 +934,17 @@ function applyPercentageFilter() {
         const value = Number(item.dataset.percentage);
         return Number.isFinite(value) && value >= higher;
       }
-    );
+    ) || (row.dataset.predictionRisk === "true" &&
+      ["win_pct", "over_pct", "ats_pct"].some((key) =>
+        row.dataset[key] !== "" && row.dataset[key] !== undefined &&
+        Number.isFinite(Number(row.dataset[key])) && Number(row.dataset[key]) >= higher
+      ));
 
     // If filtering is enabled, hide rows where no percentage
     // reaches the selected Higher Than threshold.
     row.hidden =
       highPercentageFilterEnabled &&
-      cells.length > 0 &&
+      (cells.length > 0 || row.dataset.predictionRisk === "true") &&
       !hasQualifyingPercentage;
     riskItems.forEach((item) => {
       item.classList.remove(
