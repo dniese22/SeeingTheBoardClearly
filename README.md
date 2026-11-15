@@ -75,8 +75,8 @@ averages show a tie; missing averages show a dash. Click the heading to sort
 matchups by the advantage, largest first, and click again to reverse the
 order. Missing comparisons remain last.
 
-Matchups show their scheduled start date and time in the viewer's
-local time zone. Matchups initially sort by start time, then alphabetically by
+Matchups show their scheduled start date and time as `MM/DD @ h:mm AM/PM` in
+the viewer's local time zone. Matchups initially sort by start time, then alphabetically by
 away and home team. Games without a precise start time show "Time TBD" and
 sort last. Football start times appear after the next schedule-data refresh.
 

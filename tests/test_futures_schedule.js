@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+process.env.TZ = "America/New_York";
 const context = vm.createContext({console, Intl, Date});
 for (const file of ["data.js", "table.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "static", file), "utf8"), context);
@@ -34,7 +35,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
     ["Alpha", "Beta", "Zulu", "Charlie", "Delta"]);
   assert.deepEqual(rows.map(row => row.away_team), ["Zulu", "Charlie", "Beta", "Alpha", "Delta"]);
-  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /Nov 15/);
+  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /11\/15 @ 3:00 PM/);
   assert.match(context.getDisplayValue(rows[1], {type: "matchup"}), /Time TBD/);
   assert.match(context.getDisplayValue(rows[4], {type: "matchup"}), /Time TBD/);
   const unknown = context.buildFuturesMetrics(
@@ -46,3 +47,6 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /\n@\n/);
   context.narrowTableViewport.matches = false;
 }
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T05:05:00Z"}), "01/02 @ 12:05 AM");
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T17:25:00Z"}), "01/02 @ 12:25 PM");
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-01T04:30:00Z"}), "12/31 @ 11:30 PM");

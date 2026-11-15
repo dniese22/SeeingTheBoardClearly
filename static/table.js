@@ -257,10 +257,12 @@ function futuresStartTimestamp(row) {
 function formatFuturesStart(row) {
   const timestamp = futuresStartTimestamp(row);
   if (timestamp === null) return "Time TBD";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-    timeZoneName: "short",
-  }).format(timestamp);
+  const date = new Date(timestamp);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hour = date.getHours() % 12 || 12;
+  const minute = String(date.getMinutes()).padStart(2, "0");
+  return `${month}/${day} @ ${hour}:${minute} ${date.getHours() < 12 ? "AM" : "PM"}`;
 }
 
 function getDisplayValue(row, column) {
