@@ -1,17 +1,8 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401856858,Baylor,BYU,DraftKings,-8.5,+7.5,+8.5,-7.5,-8.5,49.5,+245,+250,-305,-310,ok
-401858298,Louisville,North Carolina,DraftKings,3.5,-2.5,-3.5,+2.5,+3.5,57.5,-135,-180,+114,+150,ok
-401858524,Minnesota,Penn State,DraftKings,-12.5,+7,+12.5,-7,-12.5,42.5,+220,+380,-270,-500,ok
-401856887,Ole Miss,Oklahoma,DraftKings,-2.5,+4,+2.5,-4,-2.5,48.5,+154,+124,-185,-148,ok
-401858519,Purdue,Iowa,DraftKings,-18.5,+16.5,+18.5,-16.5,-18.5,47.5,+455,+675,-625,-1050,ok
-401856882,South Carolina,Arkansas,DraftKings,7.5,-8.5,-7.5,+8.5,+7.5,51.5,-340,-325,+270,+260,ok
-401858299,Stanford,Virginia Tech,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,57.5,+600,+550,-900,-800,ok
-401856885,Texas,LSU,DraftKings,-4.5,-3,+4.5,+3,-4.5,47.5,-155,+170,+130,-205,ok
-401856863,Texas Tech,Oklahoma State,DraftKings,-3.5,-15.5,+3.5,+15.5,-3.5,73.5,-625,+150,+455,-180,ok
-401864539,UNLV,New Mexico,DraftKings,-17.5,+13.5,+17.5,-13.5,-17.5,46.5,+470,+625,-650,-950,ok
-401856864,Utah,Arizona,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,55.5,-118,-112,-102,-108,ok
+401856887,Ole Miss,Oklahoma,Draft Kings,-2.5,+4,+2.5,-4,-2.5,48.5,+154,+120,-185,-142,ok
 401856869,Iowa State,UCF,,,,,,,,,,,,no_lines_available
 401856865,Arizona,Kansas State,,,,,,,,,,,,no_lines_available
+401856755,Arkansas,Texas,,,,,,,,,,,,no_lines_available
 401856866,BYU,Kansas,,,,,,,,,,,,no_lines_available
 401856746,Chattanooga,Alabama,,,,,,,,,,,,no_lines_available
 401858303,Clemson,Duke,,,,,,,,,,,,no_lines_available
@@ -22,6 +13,7 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401856754,LSU,Tennessee,,,,,,,,,,,,no_lines_available
 401858534,Maryland,USC,,,,,,,,,,,,no_lines_available
 401858304,NC State,Florida State,,,,,,,,,,,,no_lines_available
+401864542,New Mexico,Wyoming,,,,,,,,,,,,no_lines_available
 401858305,North Carolina,Virginia,,,,,,,,,,,,no_lines_available
 401858530,Northwestern,Minnesota,,,,,,,,,,,,no_lines_available
 401858531,Ohio State,Nebraska,,,,,,,,,,,,no_lines_available
@@ -32,6 +24,7 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401858309,Syracuse,Boston College,,,,,,,,,,,,no_lines_available
 401856750,Tennessee Tech,Mississippi State,,,,,,,,,,,,no_lines_available
 401856752,Texas A&M,Oklahoma,,,,,,,,,,,,no_lines_available
+401856871,Texas Tech,Baylor,,,,,,,,,,,,no_lines_available
 401858528,UCLA,Michigan,,,,,,,,,,,,no_lines_available
 401856872,Utah,TCU,,,,,,,,,,,,no_lines_available
 401856748,Vanderbilt,Florida,,,,,,,,,,,,no_lines_available
