@@ -89,16 +89,16 @@ YES cells are green and NO cells are red. The Higher Than filter uses the same
 matchup percentages as Matchup Stats; its threshold can be adjusted on the
 Team or Matchup view.
 
-Each prediction cell also shows an **If Followed: wins-losses-pushes** backtest for
-the current season. For every past game involving either team in the upcoming
-matchup, the site reconstructs both historical teams' averages and Over rates
+The prediction column heading shows an overall **If Followed:
+wins-losses-pushes** backtest for all available games in the league's current
+season, regardless of the visible team or conference filter. For each past
+game, the site reconstructs both historical teams' averages and Over rates
 using their games that started at least 24 hours earlier. The selected Previous
 Games window applies to those earlier games. If the original game total and
 both teams' inputs were available and the rule would have said YES, it counts
 one hypothetical Over bet: a win above the total, a loss below it, or a push
-at the total. A past game involving both teams is counted once. NO and missing
-predictions also show this same YES-strategy record; NO does not imply an Under
-bet. The 24-hour buffer conservatively excludes recent games to avoid using
+at the total. Each game is counted once. NO does not imply an Under bet. The
+24-hour buffer conservatively excludes recent games to avoid using
 results that might not yet have been final; the export also excludes games
 started less than 24 hours before the data refresh.
 

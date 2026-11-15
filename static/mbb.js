@@ -183,7 +183,7 @@ async function loadMbbFutures(version, view, league) {
     try {
       const history = await fetchPredictionHistory(league, latestSeason);
       if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
-      addPredictionRecords(metrics, history, league, lastN);
+      predictionRecord = calculatePredictionRecord(history, league, lastN);
     } catch (error) {
       console.error(error);
       predictionHistoryError = error;

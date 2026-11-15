@@ -527,6 +527,11 @@ td.metric-cell.val-green {
   white-space: pre-line;
 }
 
+#metricsTable .prediction-record-heading {
+  display: block;
+  white-space: nowrap;
+}
+
 /* ============================================================
    NEW: Previous Games slider (single thumb, styled like the risk scale)
    ============================================================ */

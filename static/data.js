@@ -122,18 +122,12 @@ function calculatePredictionBets(games, league, lastN) {
   return bets;
 }
 
-function addPredictionRecords(rows, games, league, lastN) {
-  const bets = calculatePredictionBets(games, league, lastN);
-  for (const row of rows) {
-    const teams = new Set(league === "MBB"
-      ? [String(row._away_team_id), String(row._home_team_id)]
-      : [row.away_team, row.home_team]);
-    const record = { wins: 0, losses: 0, pushes: 0 };
-    for (const bet of bets) {
-      if (teams.has(bet.home) || teams.has(bet.away)) record[bet.outcome]++;
-    }
-    row._prediction_record = record;
+function calculatePredictionRecord(games, league, lastN) {
+  const record = { wins: 0, losses: 0, pushes: 0 };
+  for (const bet of calculatePredictionBets(games, league, lastN)) {
+    record[bet.outcome]++;
   }
+  return record;
 }
 
 async function fetchCollegeSportsGameOdds(league) {
@@ -422,8 +416,6 @@ function buildFuturesMetrics(
       matchup: `${awayTeam} @ ${homeTeam}`,
       away_team: awayTeam,
       home_team: homeTeam,
-      _away_team_id: game.away_team_id,
-      _home_team_id: game.home_team_id,
       _commence_time: game.start_time_tbd === true ? null : game.commence_time ?? null,
       away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
       home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),

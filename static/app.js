@@ -57,6 +57,7 @@ const mbbTeamFilter = document.getElementById("mbbTeamFilter");
 const narrowTableViewport = window.matchMedia("(max-width: 600px)");
 let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
+let predictionRecord = null;
 let seasons = [];
 let currentLeague = "NFL";
 let cfbTeamFilterValue = "ap_top_25";
@@ -601,6 +602,7 @@ async function loadCurrentView() {
   const league = currentLeague;
   const team = view === "percentages" ? selectedTeam : "";
   const season = Number(seasonSelect.value);
+  if (view === "predictions") predictionRecord = null;
 
   try {
     if (view !== "percentages") {
@@ -715,7 +717,7 @@ async function loadCurrentView() {
         try {
           const history = await fetchPredictionHistory(league, futures.season);
           if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
-          addPredictionRecords(metrics, history, league, lastN);
+          predictionRecord = calculatePredictionRecord(history, league, lastN);
         } catch (error) {
           console.error(error);
           predictionHistoryError = error;

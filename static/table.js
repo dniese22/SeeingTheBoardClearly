@@ -200,7 +200,7 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "YES if combined avg > line and avg over % > 50%. If Followed: current-season prior YES Over bets involving either team, W-L-P; games counted once. Missing inputs excluded; prior games must start at least 24h earlier.";
+    case "will_go_over": return "YES if combined avg > line and avg over % > 50%. If Followed: league-wide current-season YES Over bets, W-L-P; each game counted once. Missing inputs excluded; prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -288,10 +288,8 @@ function getDisplayValue(row, column) {
   if (column.type === "over-prediction") {
     const difference = historySortNumber(row._combined_scored_vs_over);
     const over = historySortNumber(row.over_pct);
-    const prediction = difference === null || over === null || over < 0 || over > 1
+    return difference === null || over === null || over < 0 || over > 1
       ? "—" : difference > 0 && over > 0.5 ? "YES" : "NO";
-    const record = row._prediction_record;
-    return `${prediction}\nIf Followed: ${record ? `${record.wins}-${record.losses}-${record.pushes}` : "—"}`;
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -717,6 +715,12 @@ function renderTable() {
       marker.className = "team-total-heading-marker";
       marker.textContent = "(Implied = *)";
       content.append("Team Totals ", marker);
+    } else if (column.key === "will_go_over") {
+      const record = predictionRecord;
+      const line = document.createElement("span");
+      line.className = "prediction-record-heading";
+      line.textContent = `If Followed: ${record ? `${record.wins}-${record.losses}-${record.pushes}` : "—"}`;
+      content.append(column.label, line);
     } else {
       content.textContent = column.label;
     }
@@ -801,6 +805,10 @@ function renderTable() {
       getColumnWidth([column.label], headingContext, 0),
       column.key === "team_score_totals"
         ? Math.ceil(headingContext.measureText("(Implied = *)").width) + 24
+        : column.key === "will_go_over"
+        ? Math.ceil(headingContext.measureText(
+            `If Followed: ${predictionRecord ? `${predictionRecord.wins}-${predictionRecord.losses}-${predictionRecord.pushes}` : "—"}`
+          ).width) + 24
         : 0
     );
     if (
