@@ -18,6 +18,7 @@ from data_logic import (
     get_seasons,
     load_schedules,
 )
+from prediction_history import prediction_history
 
 REPO_ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = REPO_ROOT / "static" / "data"
@@ -70,6 +71,7 @@ def main(futures_only: bool = False) -> None:
     if futures_only:
         return
 
+    write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(schedules, futures["season"], "NFL"))
     seasons = get_seasons(schedules)
     # /data/seasons.json -> bare array, as fetchSeasons() expects.
     write_json(OUTPUT_DIR / "seasons.json", seasons)

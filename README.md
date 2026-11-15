@@ -85,7 +85,31 @@ window as Matchup Stats. **Will It Go Over** is YES only when the combined
 average points scored exceed the game total and the average of the two teams'
 Over percentages is greater than 50%. Otherwise it is NO; if either input is
 unavailable, it shows a dash. This is a statistical rule, not a guarantee.
-The Higher Than filter uses the same matchup percentages as Matchup Stats.
+YES cells are green and NO cells are red. The Higher Than filter uses the same
+matchup percentages as Matchup Stats; its threshold can be adjusted on the
+Team or Matchup view.
+
+Each prediction cell also shows an **If Followed: wins-losses-pushes** backtest for
+the current season. For every past game involving either team in the upcoming
+matchup, the site reconstructs both historical teams' averages and Over rates
+using their games that started at least 24 hours earlier. The selected Previous
+Games window applies to those earlier games. If the original game total and
+both teams' inputs were available and the rule would have said YES, it counts
+one hypothetical Over bet: a win above the total, a loss below it, or a push
+at the total. A past game involving both teams is counted once. NO and missing
+predictions also show this same YES-strategy record; NO does not imply an Under
+bet. The 24-hour buffer conservatively excludes recent games to avoid using
+results that might not yet have been final; the export also excludes games
+started less than 24 hours before the data refresh.
+
+Historical totals are the lines reported by the schedule sources or, for CBB,
+ESPN DraftKings closing lines or captured pregame lines. They are a backtest
+proxy, not proof of an available price or an actual bet. Games without a
+usable time, total, or sufficient prior statistics cannot be evaluated; CBB
+coverage in particular is incomplete. A 0-0-0 record means no qualifying bets
+in the available data, not necessarily that none occurred. A dash means the
+history file is unavailable. The daily betting-data workflow refreshes these
+records along with the underlying statistics.
 
 ## College football
 

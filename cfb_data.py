@@ -9,6 +9,7 @@ from pathlib import Path
 import polars as pl
 
 from data_logic import compute_team_metrics
+from prediction_history import prediction_history
 
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT_DIR / "static" / "data" / "cfb"
@@ -401,6 +402,7 @@ def export_cfb_data(futures_only: bool = False) -> None:
     schedules = _load_schedules(
         list(range(MIN_CFB_SEASON, current_season + 1))
     ).filter(pl.col("season") >= MIN_CFB_SEASON)
+    _write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(schedules, current_season, "CFB"))
     metadata = _team_metadata(schedules, current_ap_ranks, current_season)
     eligible = _eligible_team_keys(metadata)
     measured, _ = compute_team_metrics(schedules)

@@ -470,9 +470,7 @@ function updateToggleUI() {
     String(highPercentageFilterEnabled)
   );
   highPercentageToggleLabel.textContent =
-    highPercentageFilterEnabled
-      ? "Filter ≥ Higher Than: On"
-      : "Filter ≥ Higher Than: Off";
+    `Filter ≥ Higher Than${currentView === "predictions" ? ` (${higherMarker.value}%)` : ""}: ${highPercentageFilterEnabled ? "On" : "Off"}`;
   Object.assign(highPercentageToggle.style, {
     padding: "9px 13px",
     borderRadius: "12px",
@@ -524,7 +522,7 @@ function updateViewUI() {
   futuresViewButton.setAttribute("aria-pressed", String(currentView === "futures"));
   predictionsViewButton.setAttribute("aria-pressed", String(predictionsView));
   gamesCard.hidden = false;
-  riskCard.hidden = false;
+  riskCard.hidden = predictionsView;
   metricControls.hidden = false;
   valueModeToggle.hidden = predictionsView;
   columnVisibilityPanel.hidden = false;
@@ -559,6 +557,7 @@ function updateViewUI() {
     "aria-pressed",
     String(metricDisplayMode === "record")
   );
+  updateToggleUI();
 }
 
 function populateSeasonDropdown() {
@@ -711,6 +710,18 @@ async function loadCurrentView() {
         sportsGameOddsTeamTotals,
         cfbTeamTotals
       );
+      let predictionHistoryError = null;
+      if (view === "predictions") {
+        try {
+          const history = await fetchPredictionHistory(league, futures.season);
+          if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+          addPredictionRecords(metrics, history, league, lastN);
+        } catch (error) {
+          console.error(error);
+          predictionHistoryError = error;
+        }
+      }
+      if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
       renderTable();
       const teamTotalsErrorMessage = teamTotalsError
         ? league === "CFB"
@@ -720,7 +731,7 @@ async function loadCurrentView() {
       const impliedNote = view === "predictions"
         ? "" : " * indicates an implied total and its corresponding average difference.";
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${impliedNote}`
+        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;
       return;
     }

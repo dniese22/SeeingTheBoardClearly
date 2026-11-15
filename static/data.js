@@ -68,6 +68,74 @@ async function fetchFutures(league = currentLeague) {
   return fetchJSON(`${leagueDataPath(league)}/futures.json`, { cache: "no-store" });
 }
 
+async function fetchPredictionHistory(league, season) {
+  const data = await fetchJSON(`${leagueDataPath(league)}/prediction-history.json`, { cache: "no-store" });
+  if (data.league !== league || data.season !== season || !Number.isFinite(Date.parse(data.generated_at)) || !Array.isArray(data.games) ||
+      data.games.some((game) => !game || typeof game.home !== "string" ||
+        typeof game.away !== "string" || !Number.isFinite(Date.parse(game.start)) ||
+        !Number.isFinite(game.home_score) || !Number.isFinite(game.away_score) ||
+        (game.total !== null && !Number.isFinite(game.total)) ||
+        typeof game.stats_eligible !== "boolean")) {
+    throw new Error("Prediction history is invalid or does not match the current season.");
+  }
+  if (!data.games.some((game) => game.total !== null)) {
+    throw new Error("No historical game totals are available.");
+  }
+  return data.games;
+}
+
+function calculatePredictionBets(games, league, lastN) {
+  const ordered = [...games].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const priorByTeam = new Map();
+  const bets = [];
+  let priorIndex = 0;
+  const day = 24 * 60 * 60 * 1000;
+  for (const game of ordered) {
+    const start = Date.parse(game.start);
+    while (priorIndex < ordered.length && Date.parse(ordered[priorIndex].start) <= start - day) {
+      const prior = ordered[priorIndex++];
+      if (!prior.stats_eligible) continue;
+      for (const team of [prior.home, prior.away]) {
+        if (!priorByTeam.has(team)) priorByTeam.set(team, []);
+        priorByTeam.get(team).push(prior);
+      }
+    }
+    if (game.total === null) continue;
+    const stats = [game.away, game.home].map((team) => {
+      const available = priorByTeam.get(team) ?? [];
+      const previous = lastN === null ? available : available.slice(-lastN);
+      if (!previous.length) return null;
+      const average = previous.reduce((sum, prior) =>
+        sum + (prior.home === team ? prior.home_score : prior.away_score), 0) / previous.length;
+      const overResults = previous.filter((prior) => prior.total !== null &&
+        (league !== "MBB" || prior.home_score + prior.away_score !== prior.total));
+      if (!overResults.length) return null;
+      const over = overResults.filter((prior) => prior.home_score + prior.away_score > prior.total).length / overResults.length;
+      return { average, over };
+    });
+    if (stats.some((stat) => stat === null) ||
+        stats[0].average + stats[1].average <= game.total ||
+        (stats[0].over + stats[1].over) / 2 <= 0.5) continue;
+    const difference = game.home_score + game.away_score - game.total;
+    bets.push({ home: game.home, away: game.away, outcome: difference > 0 ? "wins" : difference < 0 ? "losses" : "pushes" });
+  }
+  return bets;
+}
+
+function addPredictionRecords(rows, games, league, lastN) {
+  const bets = calculatePredictionBets(games, league, lastN);
+  for (const row of rows) {
+    const teams = new Set(league === "MBB"
+      ? [String(row._away_team_id), String(row._home_team_id)]
+      : [row.away_team, row.home_team]);
+    const record = { wins: 0, losses: 0, pushes: 0 };
+    for (const bet of bets) {
+      if (teams.has(bet.home) || teams.has(bet.away)) record[bet.outcome]++;
+    }
+    row._prediction_record = record;
+  }
+}
+
 async function fetchCollegeSportsGameOdds(league) {
   const data = await fetchJSON(`${leagueDataPath(league)}/sports-game-odds.json`, { cache: "no-store" });
   const key = league === "CFB" ? "event_id" : "game_id";
@@ -354,6 +422,8 @@ function buildFuturesMetrics(
       matchup: `${awayTeam} @ ${homeTeam}`,
       away_team: awayTeam,
       home_team: homeTeam,
+      _away_team_id: game.away_team_id,
+      _home_team_id: game.home_team_id,
       _commence_time: game.start_time_tbd === true ? null : game.commence_time ?? null,
       away_moneyline: formatBettingLine(bettingLine?.away_moneyline_open),
       home_moneyline: formatBettingLine(bettingLine?.home_moneyline_open),

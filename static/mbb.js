@@ -178,6 +178,18 @@ async function loadMbbFutures(version, view, league) {
       }),
     seasonMetrics.rows
   );
+  let predictionHistoryError = null;
+  if (view === "predictions") {
+    try {
+      const history = await fetchPredictionHistory(league, latestSeason);
+      if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+      addPredictionRecords(metrics, history, league, lastN);
+    } catch (error) {
+      console.error(error);
+      predictionHistoryError = error;
+    }
+  }
+  if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
   renderTable();
   const impliedNote = view === "predictions"
     ? "" : " * indicates an implied total and its corresponding average difference.";
@@ -187,7 +199,8 @@ async function loadMbbFutures(version, view, league) {
   statusEl.textContent = (metrics.length
     ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.`
     : "No upcoming men's college basketball matchups match the selected filter.") +
-    impliedNote + oddsNote + supplementalNote + espnNote;
+    impliedNote + oddsNote + supplementalNote + espnNote +
+    (predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : "");
 }
 
 function populateMbbTeamFilter(teamRows) {

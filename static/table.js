@@ -159,6 +159,12 @@ function createCell(text, className = "") {
   return cell;
 }
 
+function getPredictionCellClass(value) {
+  if (value.startsWith("YES")) return "prediction-yes";
+  if (value.startsWith("NO")) return "prediction-no";
+  return "";
+}
+
 let selectedLogicKey = null;
 
 function clearColumnLogic() {
@@ -194,7 +200,7 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "YES if combined avg > line and avg over % > 50%";
+    case "will_go_over": return "YES if combined avg > line and avg over % > 50%. If Followed: current-season prior YES Over bets involving either team, W-L-P; games counted once. Missing inputs excluded; prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -282,8 +288,10 @@ function getDisplayValue(row, column) {
   if (column.type === "over-prediction") {
     const difference = historySortNumber(row._combined_scored_vs_over);
     const over = historySortNumber(row.over_pct);
-    if (difference === null || over === null || over < 0 || over > 1) return "—";
-    return difference > 0 && over > 0.5 ? "YES" : "NO";
+    const prediction = difference === null || over === null || over < 0 || over > 1
+      ? "—" : difference > 0 && over > 0.5 ? "YES" : "NO";
+    const record = row._prediction_record;
+    return `${prediction}\nIf Followed: ${record ? `${record.wins}-${record.losses}-${record.pushes}` : "—"}`;
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -891,7 +899,8 @@ function renderTable() {
         (column.type === "team-pick" && currentView === "futures");
       const cell = createCell(
         value,
-        percentageColumn ? "metric-cell" : ""
+        percentageColumn ? "metric-cell" :
+          column.type === "over-prediction" ? getPredictionCellClass(value) : ""
       );
       cell.dataset.columnKey = column.key;
       if (percentageColumn) {

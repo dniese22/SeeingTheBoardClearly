@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
+from prediction_history import prediction_history
 
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT_DIR / "static" / "data" / "mbb"
@@ -449,6 +450,9 @@ def export_mbb_data(
     cached_odds = (
         odds_payload["history"] if odds_payload is not None else _read_odds_cache()
     )
+    _write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(
+        schedules, DAYTON_SCHEDULE_SEASON, "MBB", cached_odds
+    ))
     seasons = sorted(team_ids_by_season)
     if seasons[0] != MIN_SEASON:
         raise RuntimeError(

@@ -511,6 +511,22 @@ td.metric-cell.val-green {
   color: #bbf7d0 !important;
 }
 
+#metricsTable td.prediction-yes {
+  background: rgba(34, 197, 94, 0.22);
+  color: #bbf7d0;
+}
+
+#metricsTable td.prediction-no {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+#metricsTable td[data-column-key="will_go_over"] .cell-content {
+  display: block;
+  overflow: visible;
+  white-space: pre-line;
+}
+
 /* ============================================================
    NEW: Previous Games slider (single thumb, styled like the risk scale)
    ============================================================ */
