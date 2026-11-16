@@ -821,6 +821,7 @@ function handleLeagueChange(league) {
   currentLeague = league;
   clearColumnLogic();
   futuresSortDirection = null;
+  futuresSortKey = null;
   predictionSortDirection = null;
   historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
@@ -857,6 +858,7 @@ function handleViewChange(view) {
   currentView = view;
   clearColumnLogic();
   futuresSortDirection = null;
+  futuresSortKey = null;
   predictionSortDirection = null;
   updateViewUI();
   loadCurrentView();

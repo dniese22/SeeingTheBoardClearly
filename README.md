@@ -75,6 +75,12 @@ averages show a tie; missing averages show a dash. Click the heading to sort
 matchups by the advantage, largest first, and click again to reverse the
 order. Missing comparisons remain last.
 
+In Matchup Stats, click **Over**, **Cover ATS**, **Avg Combined Scored vs.
+Over**, or **Avg Scored vs. Avg Scored** to sort highest first; click the same
+heading again for lowest first. Over uses the two teams' average Over
+percentage, and Cover ATS uses the higher of their average scoring margins,
+matching the displayed selection. Missing values remain last.
+
 Matchups show their scheduled start date and time as `MM/DD @ h:mm` in
 the viewer's local time zone. Matchups initially sort by start time, then alphabetically by
 away and home team. Games without a precise start time show "Time TBD" and
