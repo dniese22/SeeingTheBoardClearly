@@ -1,4 +1,4 @@
-"""Export completed games used to replay the Over prediction."""
+"""Export completed games used to replay matchup predictions."""
 
 import logging
 import math
@@ -59,6 +59,12 @@ def prediction_history(schedules, season, league, odds=None, now=None):
             total = _number(line.get("total_line")) if (
                 source == "ESPN DraftKings close" or (start and captured and captured < start)
             ) else None
+            spread_source = line.get("home_spread_source")
+            spread_captured = _timestamp(line.get("home_spread_captured_at") or line.get("captured_at"))
+            home_spread = _number(line.get("home_spread")) if (
+                spread_source == "ESPN DraftKings close" or
+                (start and spread_captured and spread_captured < start)
+            ) else None
             stats_eligible = True
         else:
             home, away = row.get("home_team"), row.get("away_team")
@@ -70,6 +76,8 @@ def prediction_history(schedules, season, league, odds=None, now=None):
             else:
                 start = _timestamp(row.get("gameday")) if row.get("start_time_tbd") is not True else None
             total = _number(row.get("total_line"))
+            spread = _number(row.get("spread_line"))
+            home_spread = -spread if spread is not None else None
             stats_eligible = total is not None and _number(row.get("spread_line")) is not None and _number(row.get("result")) is not None
         if not home or not away or not start:
             skipped += 1
@@ -79,7 +87,7 @@ def prediction_history(schedules, season, league, odds=None, now=None):
         games.append({
             "home": str(home), "away": str(away), "start": start.isoformat(),
             "home_score": home_score, "away_score": away_score,
-            "total": total, "stats_eligible": stats_eligible,
+            "total": total, "home_spread": home_spread, "stats_eligible": stats_eligible,
         })
     games.sort(key=lambda game: game["start"])
     logger.info("Prediction history: %s games; skipped %s missing teams or start times.", len(games), skipped)

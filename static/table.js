@@ -160,9 +160,13 @@ function createCell(text, className = "") {
 }
 
 function getPredictionCellClass(value) {
-  if (value === "OVER") return "prediction-over";
-  if (value === "UNDER") return "prediction-under";
+  if (value === "OVER" || value === "COVER") return "prediction-over";
+  if (value === "UNDER" || value === "NOT COVER") return "prediction-under";
   return "";
+}
+
+function formatPredictionRecord(record) {
+  return `If Followed: ${record ? `${record.wins}-${record.losses}-${record.pushes}` : "—"}`;
 }
 
 let selectedLogicKey = null;
@@ -201,6 +205,7 @@ function getColumnExplanation(column) {
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
     case "will_go_over": return "OVER if (both teams' avg scored + avg allowed) / 2 > line; otherwise UNDER. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_home_cover": return "COVER if home avg scoring margin and (home avg scored - away avg scored) both exceed -home spread; otherwise NOT COVER. If Followed: league-wide home/away spread picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -289,6 +294,9 @@ function getDisplayValue(row, column) {
   }
   if (column.type === "over-prediction") {
     return row._total_prediction ?? "—";
+  }
+  if (column.type === "cover-prediction") {
+    return row._home_cover_prediction ?? "—";
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -738,11 +746,11 @@ function renderTable() {
       marker.className = "team-total-heading-marker";
       marker.textContent = "(Implied = *)";
       content.append("Team Totals ", marker);
-    } else if (column.key === "will_go_over") {
-      const record = predictionRecord;
+    } else if (column.key === "will_go_over" || column.key === "will_home_cover") {
+      const record = column.key === "will_go_over" ? predictionRecord : coverPredictionRecord;
       const line = document.createElement("span");
       line.className = "prediction-record-heading";
-      line.textContent = `If Followed: ${record ? `${record.wins}-${record.losses}-${record.pushes}` : "—"}`;
+      line.textContent = formatPredictionRecord(record);
       content.append(column.label, line);
     } else {
       content.textContent = column.label;
@@ -840,10 +848,10 @@ function renderTable() {
       getColumnWidth([column.label], headingContext, 0),
       column.key === "team_score_totals"
         ? Math.ceil(headingContext.measureText("(Implied = *)").width) + 24
-        : column.key === "will_go_over"
-        ? Math.ceil(headingContext.measureText(
-            `If Followed: ${predictionRecord ? `${predictionRecord.wins}-${predictionRecord.losses}-${predictionRecord.pushes}` : "—"}`
-          ).width) + 24
+        : column.key === "will_go_over" || column.key === "will_home_cover"
+        ? Math.ceil(headingContext.measureText(formatPredictionRecord(
+            column.key === "will_go_over" ? predictionRecord : coverPredictionRecord
+          )).width) + 24
         : 0
     );
     if (
@@ -943,7 +951,7 @@ function renderTable() {
       const cell = createCell(
         value,
         percentageColumn ? "metric-cell" :
-          column.type === "over-prediction" ? getPredictionCellClass(value) : ""
+          (column.type === "over-prediction" || column.type === "cover-prediction") ? getPredictionCellClass(value) : ""
       );
       cell.dataset.columnKey = column.key;
       if (percentageColumn) {

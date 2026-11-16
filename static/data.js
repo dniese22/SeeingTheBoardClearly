@@ -75,11 +75,9 @@ async function fetchPredictionHistory(league, season) {
         typeof game.away !== "string" || !Number.isFinite(Date.parse(game.start)) ||
         !Number.isFinite(game.home_score) || !Number.isFinite(game.away_score) ||
         (game.total !== null && !Number.isFinite(game.total)) ||
+        (game.home_spread !== null && !Number.isFinite(game.home_spread)) ||
         typeof game.stats_eligible !== "boolean")) {
     throw new Error("Prediction history is invalid or does not match the current season.");
-  }
-  if (!data.games.some((game) => game.total !== null)) {
-    throw new Error("No historical game totals are available.");
   }
   return data.games;
 }
@@ -93,7 +91,16 @@ function predictGameTotal(awayFor, awayAgainst, homeFor, homeAgainst, total) {
   return projected > values[4] ? "OVER" : "UNDER";
 }
 
-function calculatePredictionBets(games, league, lastN) {
+function predictHomeCover(homeMargin, homeFor, awayFor, homeSpread) {
+  const values = [homeMargin, homeFor, awayFor, homeSpread]
+    .map((value) => calculateAverageDifference(value, 0));
+  if (values.some((value) => value === null)) return null;
+  const threshold = -values[3];
+  return values[0] > threshold && values[1] - values[2] > threshold
+    ? "COVER" : "NOT COVER";
+}
+
+function calculatePredictionBets(games, league, lastN, kind = "total") {
   const ordered = [...games].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const priorByTeam = new Map();
   const bets = [];
@@ -109,7 +116,7 @@ function calculatePredictionBets(games, league, lastN) {
         priorByTeam.get(team).push(prior);
       }
     }
-    if (game.total === null) continue;
+    if (kind === "total" ? game.total === null : game.home_spread == null) continue;
     const stats = [game.away, game.home].map((team) => {
       const available = priorByTeam.get(team) ?? [];
       const previous = lastN === null ? available : available.slice(-lastN);
@@ -121,22 +128,24 @@ function calculatePredictionBets(games, league, lastN) {
       return { pointsFor, pointsAgainst };
     });
     if (stats.some((stat) => stat === null)) continue;
-    const prediction = predictGameTotal(
-      stats[0].pointsFor, stats[0].pointsAgainst,
-      stats[1].pointsFor, stats[1].pointsAgainst, game.total
-    );
+    const prediction = kind === "total"
+      ? predictGameTotal(stats[0].pointsFor, stats[0].pointsAgainst,
+          stats[1].pointsFor, stats[1].pointsAgainst, game.total)
+      : predictHomeCover(stats[1].pointsFor - stats[1].pointsAgainst,
+          stats[1].pointsFor, stats[0].pointsFor, game.home_spread);
     if (prediction === null) continue;
-    const difference = game.home_score + game.away_score - game.total;
+    const difference = kind === "total" ? game.home_score + game.away_score - game.total
+      : game.home_score - game.away_score + game.home_spread;
     const outcome = difference === 0 ? "pushes"
-      : (difference > 0) === (prediction === "OVER") ? "wins" : "losses";
+      : (difference > 0) === (prediction === (kind === "total" ? "OVER" : "COVER")) ? "wins" : "losses";
     bets.push({ home: game.home, away: game.away, prediction, outcome });
   }
   return bets;
 }
 
-function calculatePredictionRecord(games, league, lastN) {
+function calculatePredictionRecord(games, league, lastN, kind = "total") {
   const record = { wins: 0, losses: 0, pushes: 0 };
-  for (const bet of calculatePredictionBets(games, league, lastN)) {
+  for (const bet of calculatePredictionBets(games, league, lastN, kind)) {
     record[bet.outcome]++;
   }
   return record;
@@ -447,6 +456,10 @@ function buildFuturesMetrics(
         awayStats?.avg_points_for, awayStats?.avg_points_against,
         homeStats?.avg_points_for, homeStats?.avg_points_against,
         bettingLine?.total_line
+      ),
+      _home_cover_prediction: predictHomeCover(
+        homeStats?.point_diff, homeStats?.avg_points_for,
+        awayStats?.avg_points_for, bettingLine?.home_spread_close_line
       ),
       away_implied_total: calculateImpliedTeamTotal(
         bettingLine?.total_line,

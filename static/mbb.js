@@ -183,7 +183,19 @@ async function loadMbbFutures(version, view, league) {
     try {
       const history = await fetchPredictionHistory(league, latestSeason);
       if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
-      predictionRecord = calculatePredictionRecord(history, league, lastN);
+      if (history.some((game) => game.total !== null)) {
+        predictionRecord = calculatePredictionRecord(history, league, lastN);
+      } else {
+        predictionHistoryError = new Error("Historical game totals unavailable for Over/Under records.");
+      }
+      if (history.some((game) => game.home_spread !== null)) {
+        coverPredictionRecord = calculatePredictionRecord(history, league, lastN, "cover");
+      } else {
+        const message = "Historical home spreads unavailable for cover records.";
+        predictionHistoryError = new Error(
+          predictionHistoryError ? `${predictionHistoryError.message} ${message}` : message
+        );
+      }
     } catch (error) {
       console.error(error);
       predictionHistoryError = error;

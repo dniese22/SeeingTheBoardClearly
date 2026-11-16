@@ -94,7 +94,14 @@ Click **Will It Go Over** to sort OVER first; click again for UNDER first.
 Unavailable predictions remain last, with matchups ordered by start time and
 then alphabetically within each group.
 
-The prediction column heading shows an overall **If Followed:
+**Will Home Team Cover** shows COVER when both the home team's average scoring
+margin (points scored minus points allowed) and its average points scored minus
+the away team's average points scored exceed the negated home spread. For
+example, a home spread of -3 requires both margins to exceed 3; a home spread
+of +3 requires both to exceed -3. Otherwise it shows NOT COVER. Missing inputs
+show a dash. COVER is green and NOT COVER is red.
+
+Each prediction column heading shows an overall **If Followed:
 wins-losses-pushes** backtest for all available games in the league's current
 season, regardless of the visible team or conference filter. For each past
 game, the site reconstructs both historical teams' scoring and allowed averages
@@ -103,18 +110,21 @@ Games window applies to those earlier games. If the original game total and
 both teams' inputs were available, it counts one hypothetical bet on OVER or
 UNDER according to the rule. A pick wins when the final total is on the
 predicted side of the line, loses when it is on the opposite side, and pushes
-when the final total equals the line. Each game is counted once. The
+when the final total equals the line. The cover record similarly counts a
+hypothetical bet on the home spread for COVER or the opposing spread for NOT
+COVER; a home final scoring margin equal to the negated home spread is a push.
+Each game is counted once. The
 24-hour buffer conservatively excludes recent games to avoid using
 results that might not yet have been final; the export also excludes games
 started less than 24 hours before the data refresh.
 
-Historical totals are the lines reported by the schedule sources or, for CBB,
-ESPN DraftKings closing lines or captured pregame lines. They are a backtest
+Historical totals and spreads are the lines reported by the schedule sources
+or, for CBB, ESPN DraftKings closing lines or captured pregame lines. They are a backtest
 proxy, not proof of an available price or an actual bet. Games without a
-usable time, total, or sufficient prior statistics cannot be evaluated; CBB
+usable time, relevant line, or sufficient prior statistics cannot be evaluated; CBB
 coverage in particular is incomplete. A 0-0-0 record means no evaluable bets
 in the available data, not necessarily that none occurred. A dash means the
-history file is unavailable. The daily betting-data workflow refreshes these
+history file or relevant historical lines are unavailable. The daily betting-data workflow refreshes these
 records along with the underlying statistics.
 
 ## College football

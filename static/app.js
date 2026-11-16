@@ -58,6 +58,7 @@ const narrowTableViewport = window.matchMedia("(max-width: 600px)");
 let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
 let predictionRecord = null;
+let coverPredictionRecord = null;
 let seasons = [];
 let currentLeague = "NFL";
 let cfbTeamFilterValue = "ap_top_25";
@@ -281,6 +282,7 @@ function getTableColumns() {
     return [
       { key: "matchup", label: "Matchup", type: "matchup" },
       { key: "will_go_over", label: "Will It Go Over", type: "over-prediction" },
+      { key: "will_home_cover", label: "Will Home Team Cover", type: "cover-prediction" },
     ];
   }
 
@@ -602,7 +604,10 @@ async function loadCurrentView() {
   const league = currentLeague;
   const team = view === "percentages" ? selectedTeam : "";
   const season = Number(seasonSelect.value);
-  if (view === "predictions") predictionRecord = null;
+  if (view === "predictions") {
+    predictionRecord = null;
+    coverPredictionRecord = null;
+  }
 
   try {
     if (view !== "percentages") {
@@ -717,7 +722,19 @@ async function loadCurrentView() {
         try {
           const history = await fetchPredictionHistory(league, futures.season);
           if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
-          predictionRecord = calculatePredictionRecord(history, league, lastN);
+          if (history.some((game) => game.total !== null)) {
+            predictionRecord = calculatePredictionRecord(history, league, lastN);
+          } else {
+            predictionHistoryError = new Error("Historical game totals unavailable for Over/Under records.");
+          }
+          if (history.some((game) => game.home_spread !== null)) {
+            coverPredictionRecord = calculatePredictionRecord(history, league, lastN, "cover");
+          } else {
+            const message = "Historical home spreads unavailable for cover records.";
+            predictionHistoryError = new Error(
+              predictionHistoryError ? `${predictionHistoryError.message} ${message}` : message
+            );
+          }
         } catch (error) {
           console.error(error);
           predictionHistoryError = error;

@@ -24,6 +24,7 @@ class PredictionHistoryTests(unittest.TestCase):
         self.assertTrue(result["games"][0]["stats_eligible"])
         self.assertFalse(result["games"][1]["stats_eligible"])
         self.assertEqual(result["games"][1]["total"], 40)
+        self.assertEqual([game["home_spread"] for game in result["games"]], [3, None])
 
     def test_basketball_accepts_close_or_pregame_capture_only(self):
         schedules = pl.DataFrame([
@@ -38,12 +39,16 @@ class PredictionHistoryTests(unittest.TestCase):
              "start_date": "2026-11-03T18:00:00Z", "time_valid": True},
         ])
         odds = {
-            "1": {"total_line": 145.5, "total_line_source": "ESPN DraftKings close"},
-            "2": {"total_line": 140, "total_line_captured_at": "2026-11-02T17:00:00Z"},
-            "3": {"total_line": 140, "total_line_captured_at": "2026-11-03T19:00:00Z"},
+            "1": {"total_line": 145.5, "total_line_source": "ESPN DraftKings close",
+                  "home_spread": -3, "home_spread_source": "ESPN DraftKings close"},
+            "2": {"total_line": 140, "total_line_captured_at": "2026-11-02T17:00:00Z",
+                  "home_spread": 4, "home_spread_captured_at": "2026-11-02T17:00:00Z"},
+            "3": {"total_line": 140, "total_line_captured_at": "2026-11-03T19:00:00Z",
+                  "home_spread": -2, "home_spread_captured_at": "2026-11-03T19:00:00Z"},
         }
         games = prediction_history(schedules, 2027, "MBB", odds, datetime(2026, 11, 5, tzinfo=timezone.utc))["games"]
         self.assertEqual([game["total"] for game in games], [145.5, 140, None])
+        self.assertEqual([game["home_spread"] for game in games], [-3, 4, None])
         self.assertTrue(all(game["stats_eligible"] for game in games))
 
 
