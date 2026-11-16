@@ -28,6 +28,14 @@ h1 {
   text-align: center;
 }
 
+.site-logo {
+  display: block;
+  width: min(300px, 65vw);
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
 .league-tabs {
   display: flex;
   justify-content: center;

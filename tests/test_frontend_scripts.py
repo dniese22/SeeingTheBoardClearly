@@ -12,9 +12,15 @@ class ScriptParser(HTMLParser):
         self.sources = []
         self.text_by_id = {}
         self.current_id = None
+        self.in_h1 = False
+        self.heading_images = []
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
+        if tag == "h1":
+            self.in_h1 = True
+        if tag == "img" and self.in_h1:
+            self.heading_images.append(attributes)
         if tag in ("h2", "button") and attributes.get("id"):
             self.current_id = attributes["id"]
         if tag == "script":
@@ -29,11 +35,21 @@ class ScriptParser(HTMLParser):
             )
 
     def handle_endtag(self, tag):
+        if tag == "h1":
+            self.in_h1 = False
         if tag in ("h2", "button"):
             self.current_id = None
 
 
 class FrontendScriptTests(unittest.TestCase):
+    def test_site_logo_is_accessible_and_available(self):
+        parser = ScriptParser()
+        parser.feed((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(parser.heading_images), 1)
+        logo = parser.heading_images[0]
+        self.assertEqual(logo["alt"], "Seeing The Board Clearly")
+        self.assertTrue((STATIC_DIR / logo["src"]).is_file())
+
     def test_shared_and_league_scripts_load_before_app(self):
         parser = ScriptParser()
         parser.feed((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
