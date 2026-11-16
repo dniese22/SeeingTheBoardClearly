@@ -25,10 +25,13 @@ h1 {
   font-size: 26px;
   color: #ffffff;
   letter-spacing: 0.2px;
+  text-align: center;
 }
 
 .league-tabs {
   display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 14px;
 }
