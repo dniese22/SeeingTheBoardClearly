@@ -262,7 +262,7 @@ function formatFuturesStart(row) {
   const day = String(date.getDate()).padStart(2, "0");
   const hour = date.getHours() % 12 || 12;
   const minute = String(date.getMinutes()).padStart(2, "0");
-  return `${month}/${day} @ ${hour}:${minute} ${date.getHours() < 12 ? "AM" : "PM"}`;
+  return `${month}/${day} @ ${hour}:${minute}`;
 }
 
 function getDisplayValue(row, column) {
@@ -555,6 +555,7 @@ function getWrappedLineCount(text, maxWidth, context) {
 
 let historySort = { key: "team_name", rank: "offense", direction: "ascending" };
 let futuresSortDirection = null;
+let predictionSortDirection = null;
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
   "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record",
@@ -637,16 +638,24 @@ function selectHistorySort(key) {
   headerRow.querySelector(`th[data-column-key="${key}"] button`)?.focus();
 }
 
+function compareFuturesSchedule(a, b) {
+  const first = futuresStartTimestamp(a);
+  const second = futuresStartTimestamp(b);
+  if (first === null && second !== null) return 1;
+  if (second === null && first !== null) return -1;
+  if (first !== second) return first - second;
+  return String(a.matchup ?? "").localeCompare(String(b.matchup ?? ""), undefined, { sensitivity: "base" });
+}
+
 function sortFuturesRows(rows) {
   return [...rows].sort((a, b) => {
-    if (futuresSortDirection === null) {
-      const first = futuresStartTimestamp(a);
-      const second = futuresStartTimestamp(b);
-      if (first === null && second !== null) return 1;
-      if (second === null && first !== null) return -1;
-      if (first !== second) return first - second;
-      return String(a.matchup ?? "").localeCompare(String(b.matchup ?? ""), undefined, { sensitivity: "base" });
+    if (predictionSortDirection !== null) {
+      const priority = predictionSortDirection === "over" ? "OVER" : "UNDER";
+      const rank = (value) => value === priority ? 0
+        : value === (priority === "OVER" ? "UNDER" : "OVER") ? 1 : 2;
+      return rank(a._total_prediction) - rank(b._total_prediction) || compareFuturesSchedule(a, b);
     }
+    if (futuresSortDirection === null) return compareFuturesSchedule(a, b);
     const first = historySortNumber(a._scored_average_difference);
     const second = historySortNumber(b._scored_average_difference);
     if (first === null && second !== null) return 1;
@@ -658,9 +667,24 @@ function sortFuturesRows(rows) {
 }
 
 function selectFuturesSort() {
+  predictionSortDirection = null;
   futuresSortDirection = futuresSortDirection === "descending" ? "ascending" : "descending";
   renderTable();
   headerRow.querySelector('th[data-column-key="scored_average_comparison"] button')?.focus();
+}
+
+function selectPredictionSort() {
+  predictionSortDirection = predictionSortDirection === "over" ? "under" : "over";
+  futuresSortDirection = null;
+  renderTable();
+  headerRow.querySelector('th[data-column-key="will_go_over"] button')?.focus();
+}
+
+function selectMatchupSort() {
+  futuresSortDirection = null;
+  predictionSortDirection = null;
+  renderTable();
+  headerRow.querySelector('th[data-column-key="matchup"] button')?.focus();
 }
 
 function getColumnWidth(texts, context, minimumWidth) {
@@ -724,14 +748,22 @@ function renderTable() {
       content.textContent = column.label;
     }
     const futuresSortable = currentView === "futures" && column.key === "scored_average_comparison";
-    if ((currentView === "percentages" && historySortKeys.has(column.key)) || futuresSortable) {
+    const matchupSortable = currentView !== "percentages" && column.key === "matchup";
+    const predictionSortable = currentView === "predictions" && column.key === "will_go_over";
+    if ((currentView === "percentages" && historySortKeys.has(column.key)) ||
+        futuresSortable || matchupSortable || predictionSortable) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "history-sort-button";
       button.appendChild(content);
-      const active = futuresSortable ? futuresSortDirection !== null : historySort.key === column.key;
-      const direction = futuresSortable ? futuresSortDirection : historySort.direction;
-      const detail = futuresSortable
+      const active = matchupSortable ? futuresSortDirection === null && predictionSortDirection === null
+        : predictionSortable ? predictionSortDirection !== null
+        : futuresSortable ? futuresSortDirection !== null : historySort.key === column.key;
+      const direction = matchupSortable ? "ascending" : predictionSortable ? null
+        : futuresSortable ? futuresSortDirection : historySort.direction;
+      const detail = matchupSortable ? "Matchup, earliest first, then alphabetical"
+        : predictionSortable ? `Will It Go Over, ${predictionSortDirection === "over" ? "UNDER" : "OVER"} first`
+        : futuresSortable
         ? `${column.label}, ${direction === "descending" ? "ascending" : "descending"}`
         : column.key === "scoring_rank_off_def"
         ? (active && historySort.rank === "offense" ? "defensive" : "offensive") + " rank"
@@ -741,16 +773,20 @@ function renderTable() {
       button.setAttribute("aria-label", `Sort by ${detail}`);
       button.title = `Sort by ${detail}`;
       button.addEventListener("click", () => {
-        if (futuresSortable) selectFuturesSort();
+        if (matchupSortable) selectMatchupSort();
+        else if (predictionSortable) selectPredictionSort();
+        else if (futuresSortable) selectFuturesSort();
         else selectHistorySort(column.key);
       });
       th.appendChild(button);
       if (active) {
-        th.setAttribute("aria-sort", direction);
+        th.setAttribute("aria-sort", predictionSortable ? "other" : direction);
         const indicator = document.createElement("span");
         indicator.className = "history-sort-indicator";
         indicator.setAttribute("aria-hidden", "true");
-        indicator.textContent = column.key === "scoring_rank_off_def"
+        indicator.textContent = predictionSortable
+          ? (predictionSortDirection === "over" ? " OVER first" : " UNDER first")
+          : column.key === "scoring_rank_off_def"
           ? (historySort.rank === "offense" ? " Off" : " Def")
           : direction === "ascending" ? " ↑" : " ↓";
         button.appendChild(indicator);

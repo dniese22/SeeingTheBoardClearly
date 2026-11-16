@@ -75,10 +75,11 @@ averages show a tie; missing averages show a dash. Click the heading to sort
 matchups by the advantage, largest first, and click again to reverse the
 order. Missing comparisons remain last.
 
-Matchups show their scheduled start date and time as `MM/DD @ h:mm AM/PM` in
+Matchups show their scheduled start date and time as `MM/DD @ h:mm` in
 the viewer's local time zone. Matchups initially sort by start time, then alphabetically by
 away and home team. Games without a precise start time show "Time TBD" and
-sort last. Football start times appear after the next schedule-data refresh.
+sort last. Click Matchup in either matchup table to restore that order.
+Football start times appear after the next schedule-data refresh.
 
 The **Predictions** tab shows the same upcoming matchups and Previous Games
 window as Matchup Stats. **Will It Go Over** calculates the projected total as
@@ -89,6 +90,9 @@ a statistical rule, not a guarantee.
 OVER cells are green and UNDER cells are red. The Higher Than filter uses the same
 matchup percentages as Matchup Stats; its threshold can be adjusted on the
 Team or Matchup view.
+Click **Will It Go Over** to sort OVER first; click again for UNDER first.
+Unavailable predictions remain last, with matchups ordered by start time and
+then alphabetically within each group.
 
 The prediction column heading shows an overall **If Followed:
 wins-losses-pushes** backtest for all available games in the league's current

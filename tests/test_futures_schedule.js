@@ -35,7 +35,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
     ["Alpha", "Beta", "Zulu", "Charlie", "Delta"]);
   assert.deepEqual(rows.map(row => row.away_team), ["Zulu", "Charlie", "Beta", "Alpha", "Delta"]);
-  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /11\/15 @ 3:00 PM/);
+  assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /11\/15 @ 3:00$/);
   assert.match(context.getDisplayValue(rows[1], {type: "matchup"}), /Time TBD/);
   assert.match(context.getDisplayValue(rows[4], {type: "matchup"}), /Time TBD/);
   const unknown = context.buildFuturesMetrics(
@@ -47,6 +47,30 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.match(context.getDisplayValue(rows[0], {type: "matchup"}), /\n@\n/);
   context.narrowTableViewport.matches = false;
 }
-assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T05:05:00Z"}), "01/02 @ 12:05 AM");
-assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T17:25:00Z"}), "01/02 @ 12:25 PM");
-assert.equal(context.formatFuturesStart({_commence_time: "2026-01-01T04:30:00Z"}), "12/31 @ 11:30 PM");
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T05:05:00Z"}), "01/02 @ 12:05");
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-02T17:25:00Z"}), "01/02 @ 12:25");
+assert.equal(context.formatFuturesStart({_commence_time: "2026-01-01T04:30:00Z"}), "12/31 @ 11:30");
+
+for (const league of ["NFL", "CFB", "MBB"]) {
+  const rows = [
+    {...context.makeRow(league, "Zulu", "Home", "2026-11-15T20:00:00Z"), _total_prediction: "OVER"},
+    {...context.makeRow(league, "Charlie", "Home", null), _total_prediction: "UNDER"},
+    {...context.makeRow(league, "Beta", "Home", "2026-11-15T18:00:00Z"), _total_prediction: "UNDER"},
+    {...context.makeRow(league, "Alpha", "Home", "2026-11-15T18:00:00Z"), _total_prediction: "OVER"},
+    {...context.makeRow(league, "Delta", "Home", "2026-11-15T17:00:00Z"), _total_prediction: null},
+  ];
+  context.selectMatchupSort();
+  context.selectPredictionSort();
+  assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
+    ["Alpha", "Zulu", "Beta", "Charlie", "Delta"]);
+  context.selectPredictionSort();
+  assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
+    ["Beta", "Charlie", "Alpha", "Zulu", "Delta"]);
+  context.selectMatchupSort();
+  assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
+    ["Delta", "Alpha", "Beta", "Zulu", "Charlie"]);
+  context.selectFuturesSort();
+  context.selectMatchupSort();
+  assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
+    ["Delta", "Alpha", "Beta", "Zulu", "Charlie"]);
+}

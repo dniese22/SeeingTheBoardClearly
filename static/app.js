@@ -804,6 +804,7 @@ function handleLeagueChange(league) {
   currentLeague = league;
   clearColumnLogic();
   futuresSortDirection = null;
+  predictionSortDirection = null;
   historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
@@ -839,6 +840,7 @@ function handleViewChange(view) {
   currentView = view;
   clearColumnLogic();
   futuresSortDirection = null;
+  predictionSortDirection = null;
   updateViewUI();
   loadCurrentView();
 }
