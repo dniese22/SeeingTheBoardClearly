@@ -1,22 +1,22 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401856869,Iowa State,UCF,DraftKings,-2.5,+1.5,+2.5,-1.5,-2.5,48.5,-108,+105,-112,-125,ok
-401856755,Arkansas,Texas,DraftKings,-20.5,+21,+20.5,-21,-20.5,46.5,+850,+900,-1450,-1600,ok
+401856869,Iowa State,UCF,DraftKings,-1.5,+1.5,+1.5,-1.5,-1.5,48.5,-108,+102,-112,-122,ok
+401856755,Arkansas,Texas,DraftKings,-20.5,+21,+20.5,-21,-20.5,47.5,+850,+900,-1450,-1600,ok
 401856866,BYU,Kansas,DraftKings,5.5,-7,-5.5,+7,+5.5,47.5,-258,-225,+210,+185,ok
 401856746,Chattanooga,Alabama,DraftKings,-49.5,+49.5,+49.5,-49.5,-49.5,58.5,OFF,OFF,OFF,OFF,ok
 401858303,Clemson,Duke,DraftKings,-13.5,+8.5,+13.5,-8.5,-13.5,40.5,+260,+400,-325,-535,ok
-401856867,Colorado,Cincinnati,DraftKings,-3.0,+2.5,+3,-2.5,-3,58.5,+120,+136,-142,-162,ok
-401856868,Houston,West Virginia,DraftKings,8.5,-7,-8.5,+7,+8.5,70.5,-230,-325,+190,+260,ok
+401856867,Colorado,Cincinnati,DraftKings,-3.0,+2.5,+3,-2.5,-3,57.5,+120,+136,-142,-162,ok
+401856868,Houston,West Virginia,DraftKings,7.5,-7,-7.5,+7,+7.5,70.5,-230,-310,+190,+250,ok
 401858535,Indiana,Washington,DraftKings,7.5,-7.5,-7.5,+7.5,+7.5,43.5,-278,-310,+225,+250,ok
 401858527,Iowa,Illinois,DraftKings,8.5,-5.5,-8.5,+5.5,+8.5,40.5,-205,-325,+170,+260,ok
 401856754,LSU,Tennessee,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,45.5,-118,-115,-102,-105,ok
-401858534,Maryland,USC,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,58.5,+550,+600,-800,-900,ok
-401862834,Memphis,Navy,DraftKings,3.0,-3,-3,+3,+3,67.5,-166,-170,+140,+142,ok
+401858534,Maryland,USC,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,57.5,+550,+600,-800,-900,ok
+401862834,Memphis,Navy,DraftKings,3.0,-3,-3,+3,+3,67.5,-166,-155,+140,+130,ok
 401858304,NC State,Florida State,DraftKings,-10.5,+10,+10.5,-10,-10.5,56.5,+245,+310,-305,-395,ok
 401858305,North Carolina,Virginia,DraftKings,-1.5,+1.5,+1.5,-1.5,-1.5,43.5,-105,-102,-115,-118,ok
 401858530,Northwestern,Minnesota,DraftKings,2.5,-3,-2.5,+3,+2.5,41.5,-148,-135,+124,+114,ok
-401858531,Ohio State,Nebraska,DraftKings,3.0,-5.5,-3,+5.5,+3,41.5,-198,-162,+164,+136,ok
-401858529,Oregon,Michigan State,DraftKings,16.5,-12.5,-16.5,+12.5,+16.5,44.5,-455,-900,+350,+600,ok
-401858532,Rutgers,Penn State,DraftKings,-24.5,+20.5,+24.5,-20.5,-24.5,50.5,+1000,+1300,-1800,-2800,ok
+401858531,Ohio State,Nebraska,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,41.5,-198,-166,+164,+140,ok
+401858529,Oregon,Michigan State,DraftKings,17.5,-12.5,-17.5,+12.5,+17.5,44.5,-455,-900,+350,+600,ok
+401858532,Rutgers,Penn State,DraftKings,-25.5,+20.5,+25.5,-20.5,-25.5,49.5,+1000,+1300,-1800,-2800,ok
 401856747,Samford,Auburn,DraftKings,-48.5,+48.5,+48.5,-48.5,-48.5,59.5,OFF,OFF,OFF,OFF,ok
 401858309,Syracuse,Boston College,DraftKings,2.5,-3.5,-2.5,+3.5,+2.5,50.5,-166,-135,+140,+114,ok
 401856750,Tennessee Tech,Mississippi State,DraftKings,-35.5,+35.5,+35.5,-35.5,-35.5,59.5,OFF,OFF,OFF,OFF,ok
@@ -24,15 +24,15 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401856871,Texas Tech,Baylor,DraftKings,3.5,-1.5,-3.5,+1.5,+3.5,55.5,-112,-170,-108,+142,ok
 401858528,UCLA,Michigan,DraftKings,3.5,-5.5,-3.5,+5.5,+3.5,37.5,-218,-175,+180,+145,ok
 401856748,Vanderbilt,Florida,DraftKings,-13.5,+13.5,+13.5,-13.5,-13.5,46.5,+400,+400,-535,-535,ok
-401858310,Wake Forest,Georgia Tech,DraftKings,20.5,-20.5,-20.5,+20.5,+20.5,56.5,-1650,-1600,+950,+900,ok
-401871080,Western Kentucky,Liberty,DraftKings,-17.5,+14.5,+17.5,-14.5,-17.5,53.5,+455,+575,-625,-850,ok
+401858310,Wake Forest,Georgia Tech,DraftKings,20.5,-20.5,-20.5,+20.5,+20.5,55.5,-1650,-1600,+950,+900,ok
+401871080,Western Kentucky,Liberty,DraftKings,-17.5,+14.5,+17.5,-14.5,-17.5,53.5,+455,+600,-625,-900,ok
 401858533,Wisconsin,Purdue,DraftKings,6.0,-6,-6,+6,+6,46.5,-218,-230,+180,+190,ok
 401856749,Wofford,Ole Miss,DraftKings,-49.5,+49.5,+49.5,-49.5,-49.5,60.5,OFF,OFF,OFF,OFF,ok
 401856865,Arizona,Kansas State,DraftKings,7.0,-10.5,-7,+10.5,+7,52.5,-380,-290,+300,+235,ok
-401856753,Georgia,South Carolina,DraftKings,15.5,-10.5,-15.5,+10.5,+15.5,51.5,-375,-750,+295,+525,ok
-401856751,Kentucky,Missouri,DraftKings,-5.5,+6.5,+5.5,-6.5,-5.5,48.5,+185,+180,-225,-218,ok
+401856753,Georgia,South Carolina,DraftKings,14.5,-10.5,-14.5,+10.5,+14.5,51.5,-375,-750,+295,+525,ok
+401856751,Kentucky,Missouri,DraftKings,-4.5,+6.5,+4.5,-6.5,-4.5,48.5,+185,+170,-225,-205,ok
 401856870,Oklahoma State,Arizona State,DraftKings,2.5,-4,-2.5,+4,+2.5,59.5,-175,-142,+145,+120,ok
-401858306,Pittsburgh,Louisville,DraftKings,-14.0,+12.5,+14,-12.5,-14,50.5,+270,+425,-340,-575,ok
+401858306,Pittsburgh,Louisville,DraftKings,-13.5,+12.5,+13.5,-12.5,-13.5,50.5,+270,+425,-340,-575,ok
 401858307,SMU,Notre Dame,DraftKings,-20.5,+17.5,+20.5,-17.5,-20.5,56.5,+625,+950,-950,-1650,ok
 401860925,San Diego State,Boise State,DraftKings,-17.5,+18.5,+17.5,-18.5,-17.5,60.5,+850,+600,-1450,-900,ok
 401858308,Stanford,California,DraftKings,2.5,-1.5,-2.5,+1.5,+2.5,56.5,-122,-130,+102,+110,ok
