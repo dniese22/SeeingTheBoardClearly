@@ -24,35 +24,6 @@ function getMbbHistoryColumns() {
   ];
 }
 
-function getMbbTeamRankingsColumns() {
-  return [
-    { key: "team_name", label: "Team", type: "team" },
-    {
-      key: "win_pct",
-      label: metricDisplayMode === "record" ? "Win" : "Win%",
-      type: "percentage",
-    },
-    {
-      key: "ats_pct",
-      label: metricDisplayMode === "record" ? "ATS" : "Cover%",
-      type: "percentage",
-    },
-    {
-      key: "over_pct",
-      label: metricDisplayMode === "record" ? "Over" : "Over%",
-      type: "percentage",
-    },
-    {
-      key: "under_pct",
-      label: metricDisplayMode === "record" ? "Under" : "Under%",
-      type: "percentage",
-    },
-    { key: "point_diff", label: "MOV", type: "metric" },
-    { key: "ats_line_diff", label: "ATS +/-", type: "metric" },
-    { key: "over_line_diff", label: "Total +/-", type: "metric" },
-  ];
-}
-
 function formatMbbConference(value) {
   if (typeof value !== "string" || !value.trim()) {
     return "—";
@@ -187,9 +158,8 @@ async function loadMbbFutures(version, view, league) {
   if (version !== requestVersion || currentView !== view || currentLeague !== league) {
     return;
   }
-  metrics = buildFuturesMetrics(
-    nextMbbMatchups(schedule, seasonMetrics.rows.filter(mbbTeamMatchesFilter))
-      .map((game) => {
+  const matchupGames = nextMbbMatchups(schedule, seasonMetrics.rows.filter(mbbTeamMatchesFilter))
+    .map((game) => {
         let espn = espnOdds.get(String(game.game_id));
         if (espn && (String(espn.home_team_id) !== String(game.home_team_id) ||
             String(espn.away_team_id) !== String(game.away_team_id) ||
@@ -204,8 +174,30 @@ async function loadMbbFutures(version, view, league) {
           ),
           ...game,
         };
-      }),
-    seasonMetrics.rows
+      });
+  let predictionLineFallbacks = new Map();
+  let predictionLineError = null;
+  if (view === "predictions") {
+    try {
+      predictionLineFallbacks = await fetchTeamRankingsPredictionFallbacks(
+        matchupGames,
+        league,
+        latestSeason,
+        full.rows
+      );
+      if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+    } catch (error) {
+      console.error(error);
+      predictionLineError = error;
+    }
+  }
+  metrics = buildFuturesMetrics(
+    matchupGames,
+    seasonMetrics.rows,
+    new Map(),
+    new Map(),
+    new Map(),
+    predictionLineFallbacks
   );
   let predictionHistoryError = null;
   if (view === "predictions") {
@@ -238,7 +230,7 @@ async function loadMbbFutures(version, view, league) {
   const supplementalNote = supplementalError ? ` SportsGameOdds unavailable: ${supplementalError.message}.` : "";
   const espnNote = espnError ? ` ESPN odds unavailable: ${espnError.message}.` : "";
   statusEl.textContent = (metrics.length
-    ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.${view === "predictions" ? ` ${predictionCoverageNote(metrics)}` : ""}`
+    ? `Loaded ${metrics.length} next-game men's college basketball matchups${describeWindow(lastN)}.${view === "predictions" ? ` ${predictionCoverageNote(metrics)}` : ""}${predictionLineError ? ` Historical line estimates unavailable: ${predictionLineError.message}.` : ""}`
     : "No upcoming men's college basketball matchups match the selected filter.") +
     impliedNote + oddsNote + supplementalNote + espnNote +
     (predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : "");

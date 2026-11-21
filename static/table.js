@@ -160,8 +160,8 @@ function createCell(text, className = "") {
 }
 
 function getPredictionCellClass(value) {
-  if (value === "OVER" || value === "COVER") return "prediction-over";
-  if (value === "UNDER" || value === "NOT COVER") return "prediction-under";
+  if (value?.startsWith("OVER") || value?.startsWith("COVER")) return "prediction-over";
+  if (value?.startsWith("UNDER") || value?.startsWith("NOT COVER")) return "prediction-under";
   return "";
 }
 
@@ -198,14 +198,14 @@ function updateColumnLogic(columns) {
 }
 
 function getColumnExplanation(column) {
-  const history = currentView === "percentages" || currentView === "teamrankings";
+  const history = currentView === "percentages";
   const record = metricDisplayMode === "record";
   switch (column.key) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "OVER if (both teams' avg scored + avg allowed) / 2 > line; otherwise UNDER. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
-    case "will_home_cover": return "COVER if home avg scoring margin and (home avg scored - away avg scored) both exceed -home spread; otherwise NOT COVER. If Followed: league-wide home/away spread picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_go_over": return "OVER if (both teams' avg scored + avg allowed) / 2 > line; otherwise UNDER. † means the line estimate uses current scoring averages adjusted by prior-season TeamRankings trends. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_home_cover": return "COVER if home avg scoring margin and (home avg scored - away avg scored) both exceed -home spread; otherwise NOT COVER. † means the spread estimate uses prior-season TeamRankings trends. If Followed: league-wide home/away spread picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -293,10 +293,12 @@ function getDisplayValue(row, column) {
     return `${matchup}\n${formatFuturesStart(row)}`;
   }
   if (column.type === "over-prediction") {
-    return row._total_prediction ?? "—";
+    return row._total_prediction == null ? "—" :
+      `${row._total_prediction}${row._total_line_source === "TeamRankings" ? "†" : ""}`;
   }
   if (column.type === "cover-prediction") {
-    return row._home_cover_prediction ?? "—";
+    return row._home_cover_prediction == null ? "—" :
+      `${row._home_cover_prediction}${row._home_spread_source === "TeamRankings" ? "†" : ""}`;
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -436,14 +438,6 @@ function getDisplayValue(row, column) {
   if (
     currentLeague === "MBB" &&
     ["avg_points_for", "avg_points_against"].includes(column.key)
-  ) {
-    return value === null || value === undefined || !Number.isFinite(Number(value))
-      ? "—"
-      : Number(value).toFixed(1);
-  }
-  if (
-    currentView === "teamrankings" &&
-    ["point_diff", "ats_line_diff", "over_line_diff"].includes(column.key)
   ) {
     return value === null || value === undefined || !Number.isFinite(Number(value))
       ? "—"
@@ -767,7 +761,7 @@ function renderTable() {
   );
   table.classList.toggle(
     "mbb-history",
-    currentLeague === "MBB" && (currentView === "percentages" || currentView === "teamrankings")
+    currentLeague === "MBB" && currentView === "percentages"
   );
   table.classList.toggle(
     "mbb-futures",
@@ -792,7 +786,7 @@ function renderTable() {
     } else {
       content.textContent = column.label;
     }
-    const historyView = currentView === "percentages" || currentView === "teamrankings";
+    const historyView = currentView === "percentages";
     const futuresSortable = currentView === "futures" && futuresSortKeys.has(column.key);
     const matchupSortable = currentView !== "percentages" && column.key === "matchup";
     const predictionSortable = currentView === "predictions" && column.key === "will_go_over";

@@ -1,4 +1,4 @@
-"""Pull public NCAA basketball team trend data from TeamRankings."""
+"""Pull public NCAA team trend data from TeamRankings."""
 
 import argparse
 import json
@@ -12,10 +12,9 @@ from pathlib import Path
 import requests
 
 ROOT_DIR = Path(__file__).resolve().parent
-OUTPUT_PATH = ROOT_DIR / "static" / "data" / "mbb" / "teamrankings.json"
-BASE_URL = "https://www.teamrankings.com/ncb"
 START_SEASON = 2019
 CRAWL_DELAY_SECONDS = 10
+LEAGUES = {"MBB": "ncb", "CFB": "ncf"}
 TREND_ENDPOINTS = {
     "win": "trends/win_trends",
     "ats": "trends/ats_trends",
@@ -24,12 +23,12 @@ TREND_ENDPOINTS = {
 logger = logging.getLogger(__name__)
 
 
-def _season_label(season: int) -> str:
-    return f"{season}-{season + 1}"
+def _season_label(season: int, league: str = "MBB") -> str:
+    return str(season) if league == "CFB" else f"{season}-{season + 1}"
 
 
-def _range_for_season(season: int) -> str:
-    return f"yearly_{season}_{season + 1}"
+def _range_for_season(season: int, league: str = "MBB") -> str:
+    return f"yearly_{season}" if league == "CFB" else f"yearly_{season}_{season + 1}"
 
 
 def _number(value: str):
@@ -117,14 +116,34 @@ def parse_trend_table(html: str) -> list[dict]:
     return rows
 
 
-def fetch_season_trend(season: int, trend: str, session: requests.Session) -> list[dict]:
+def fetch_season_trend(
+    season: int,
+    trend: str,
+    session: requests.Session,
+    league: str = "MBB",
+) -> list[dict]:
+    if league not in LEAGUES:
+        raise ValueError(f"Unsupported TeamRankings league: {league}")
     endpoint = TREND_ENDPOINTS[trend]
-    url = f"{BASE_URL}/{endpoint}/"
-    response = session.get(url, params={"range": _range_for_season(season)}, timeout=30)
+    url = f"https://www.teamrankings.com/{LEAGUES[league]}/{endpoint}/"
+    response = session.get(
+        url,
+        params={"range": _range_for_season(season, league)},
+        timeout=30,
+    )
     response.raise_for_status()
     rows = parse_trend_table(response.text)
     if not rows:
         raise RuntimeError(f"No {trend} rows found for {season}-{season + 1} at {response.url}")
+    expected_columns = {
+        "win": "Win-Loss Record",
+        "ats": "ATS Record",
+        "over_under": "Over Record",
+    }
+    if expected_columns[trend] not in rows[0]:
+        raise RuntimeError(
+            f"TeamRankings returned the wrong {trend} table for {league} {season}."
+        )
     return rows
 
 
@@ -133,7 +152,10 @@ def pull_teamrankings(
     end_season: int | None = None,
     session: requests.Session | None = None,
     delay_seconds: float = CRAWL_DELAY_SECONDS,
+    league: str = "MBB",
 ) -> dict:
+    if league not in LEAGUES:
+        raise ValueError(f"Unsupported TeamRankings league: {league}")
     if end_season is None:
         end_season = datetime.now(timezone.utc).year
     if end_season < start_season:
@@ -146,18 +168,25 @@ def pull_teamrankings(
     })
     payload = {
         "source": "TeamRankings",
+        "league": league,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "start_season": start_season,
         "end_season": end_season,
         "seasons": {},
     }
+    request_count = 0
     for season in range(start_season, end_season + 1):
         season_rows = {}
         for trend in TREND_ENDPOINTS:
-            if season_rows:
+            if request_count:
                 time.sleep(delay_seconds)
-            season_rows[trend] = fetch_season_trend(season, trend, session)
-            logger.info("Pulled TeamRankings %s data for %s.", trend, _season_label(season))
+            season_rows[trend] = fetch_season_trend(season, trend, session, league)
+            request_count += 1
+            logger.info(
+                "Pulled TeamRankings %s data for %s.",
+                trend,
+                _season_label(season, league),
+            )
         payload["seasons"][str(season)] = season_rows
     return payload
 
@@ -167,6 +196,7 @@ def main() -> None:
     parser.add_argument("--start-season", type=int, default=START_SEASON)
     parser.add_argument("--end-season", type=int)
     parser.add_argument("--no-delay", action="store_true", help="Disable crawl delay for testing.")
+    parser.add_argument("--league", choices=sorted(LEAGUES), default="MBB")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
@@ -174,10 +204,12 @@ def main() -> None:
         start_season=args.start_season,
         end_season=args.end_season,
         delay_seconds=0 if args.no_delay else CRAWL_DELAY_SECONDS,
+        league=args.league,
     )
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Saved TeamRankings CBB historical trends to {OUTPUT_PATH}")
+    output_path = ROOT_DIR / "static" / "data" / ("mbb" if args.league == "MBB" else "cfb") / "teamrankings.json"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved TeamRankings {args.league} historical trends to {output_path}")
 
 
 if __name__ == "__main__":

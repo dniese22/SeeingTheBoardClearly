@@ -6,11 +6,42 @@ from unittest.mock import patch
 
 import polars as pl
 
-from cfb_data import canonicalize_schedules, export_cfb_data
+from cfb_data import (
+    _prediction_scoring_rows,
+    canonicalize_schedules,
+    export_cfb_data,
+)
 from data_logic import compute_opponent_records, compute_team_metrics
 
 
 class CfbAtsTests(unittest.TestCase):
+    def test_prediction_scoring_includes_teams_without_betting_lines(self):
+        schedules = canonicalize_schedules(pl.DataFrame([
+            {
+                "season": 2026,
+                "home_team": "Team A",
+                "away_team": "Team B",
+                "home_score": 21,
+                "away_score": 7,
+            },
+            {
+                "season": 2026,
+                "home_team": "Team C",
+                "away_team": "Team A",
+                "home_score": 20,
+                "away_score": 30,
+            },
+        ]))
+
+        rows = _prediction_scoring_rows(schedules, 2026)
+        by_team = {row["team"]: row for row in rows}
+
+        self.assertEqual(set(by_team), {"Team A", "Team B", "Team C"})
+        self.assertEqual(by_team["Team A"]["games"], 2)
+        self.assertEqual(by_team["Team A"]["avg_points_for"], 25.5)
+        self.assertEqual(by_team["Team A"]["avg_points_against"], 13.5)
+        self.assertEqual(by_team["Team A"]["point_diff"], 12)
+
     def test_export_excludes_pre_2023_seasons_from_all_history(self):
         schedules = canonicalize_schedules(pl.DataFrame([
             {

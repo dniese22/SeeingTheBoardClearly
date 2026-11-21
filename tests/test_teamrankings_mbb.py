@@ -24,11 +24,14 @@ class TeamRankingsMbbTests(unittest.TestCase):
 
     def test_pull_teamrankings_requests_each_trend_for_each_season(self):
         session = Mock()
-        response = Mock()
-        response.text = HTML
-        response.url = "https://www.teamrankings.com/ncb/trends/win_trends/"
-        response.raise_for_status.return_value = None
-        session.get.return_value = response
+        responses = []
+        for header in ("Win-Loss Record", "ATS Record", "Over Record"):
+            response = Mock()
+            response.text = HTML.replace("<th>W-L</th>", f"<th>{header}</th>")
+            response.url = "https://www.teamrankings.com/ncb/trends/"
+            response.raise_for_status.return_value = None
+            responses.append(response)
+        session.get.side_effect = responses
         session.headers = {}
 
         payload = pull_teamrankings(
@@ -40,6 +43,32 @@ class TeamRankingsMbbTests(unittest.TestCase):
 
         self.assertEqual(payload["seasons"]["2019"]["win"][0]["team"], "Gonzaga")
         self.assertEqual(session.get.call_count, 3)
+
+    def test_cfb_uses_calendar_year_range_and_distinct_trend_tables(self):
+        session = Mock()
+        responses = []
+        for header in ("Win-Loss Record", "ATS Record", "Over Record"):
+            response = Mock()
+            response.text = HTML.replace("<th>W-L</th>", f"<th>{header}</th>")
+            response.url = "https://www.teamrankings.com/ncf/trends/"
+            response.raise_for_status.return_value = None
+            responses.append(response)
+        session.get.side_effect = responses
+        session.headers = {}
+
+        payload = pull_teamrankings(
+            start_season=2025,
+            end_season=2025,
+            session=session,
+            delay_seconds=0,
+            league="CFB",
+        )
+
+        self.assertEqual(payload["seasons"]["2025"]["win"][0]["team"], "Gonzaga")
+        self.assertEqual(
+            [call.kwargs["params"]["range"] for call in session.get.call_args_list],
+            ["yearly_2025"] * 3,
+        )
 
 
 if __name__ == "__main__":

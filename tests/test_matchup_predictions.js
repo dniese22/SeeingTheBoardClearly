@@ -46,6 +46,8 @@ assert.equal(context.getPredictionCellClass("OVER"), "prediction-over");
 assert.equal(context.getPredictionCellClass("UNDER"), "prediction-under");
 assert.equal(context.getPredictionCellClass("COVER"), "prediction-over");
 assert.equal(context.getPredictionCellClass("NOT COVER"), "prediction-under");
+assert.equal(context.getPredictionCellClass("OVER†"), "prediction-over");
+assert.equal(context.getPredictionCellClass("COVER†"), "prediction-over");
 assert.equal(context.getPredictionCellClass("—"), "");
 for (const [margin, home, away, spread, expected] of [
   [7, 27, 21, -3, "COVER"],
@@ -74,6 +76,75 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   assert.equal(context.getDisplayValue(row, {type: "cover-prediction"}), "COVER", league);
 }
 assert.equal(context.getDisplayValue({}, {type: "cover-prediction"}), "—");
+
+const historicalGames = [{
+  event_id: "historical",
+  away_team: "Away University",
+  home_team: "Home University",
+}];
+const historicalRanks = {
+  source: "TeamRankings",
+  league: "CFB",
+  seasons: {
+    "2025": {
+      win: [
+        {team: "Away University", MOV: 10},
+        {team: "Home University", MOV: 5},
+      ],
+      ats: [
+        {team: "Away University", "ATS +/-": 12},
+        {team: "Home University", "ATS +/-": 3},
+      ],
+      over_under: [
+        {team: "Away University", "Total +/-": 4},
+        {team: "Home University", "Total +/-": -2},
+      ],
+    },
+  },
+};
+const historicalStats = [
+  {team_name: "Away University", avg_points_for: 30, avg_points_against: 20},
+  {team_name: "Home University", avg_points_for: 25, avg_points_against: 22},
+];
+const fallbackLines = context.buildTeamRankingsPredictionFallbacks(
+  historicalGames, historicalRanks, historicalStats, "CFB", 2026
+);
+assert.deepEqual({...fallbackLines.get("historical")}, {total: 47.5, homeSpread: 0});
+const historicalPrediction = context.buildFuturesMetrics(
+  historicalGames,
+  [
+    {team: "Away University", avg_points_for: 30, avg_points_against: 20},
+    {team: "Home University", avg_points_for: 25, avg_points_against: 22, point_diff: 5},
+  ],
+  new Map(), new Map(), new Map(), fallbackLines
+)[0];
+assert.equal(context.getDisplayValue(historicalPrediction, {type: "over-prediction"}), "OVER†");
+assert.equal(context.getDisplayValue(historicalPrediction, {type: "cover-prediction"}), "NOT COVER†");
+const actualLines = context.buildTeamRankingsPredictionFallbacks(
+  historicalGames,
+  historicalRanks,
+  historicalStats,
+  "CFB",
+  2026,
+  new Map([["historical", {total_line: 50, home_spread_close_line: -4}]])
+);
+assert.deepEqual({...actualLines.get("historical")}, {total: null, homeSpread: null});
+const unsafeAlias = context.buildTeamRankingsPredictionFallbacks(
+  [{event_id: "unsafe", away_team: "Tennessee Tech", home_team: "Unknown"}],
+  {
+    ...historicalRanks,
+    seasons: {
+      "2025": {
+        ...historicalRanks.seasons["2025"],
+        win: [{team: "Tennessee", MOV: 10}, ...historicalRanks.seasons["2025"].win],
+      },
+    },
+  },
+  historicalStats,
+  "CFB",
+  2026
+);
+assert.deepEqual({...unsafeAlias.get("unsafe")}, {total: null, homeSpread: null});
 
 const game = (day, home, away, homeScore, awayScore, total, eligible = true) => ({
   start: `2026-11-${String(day).padStart(2, "0")}T12:00:00Z`,

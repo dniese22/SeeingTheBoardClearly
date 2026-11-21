@@ -1,4 +1,4 @@
-"""Export Power 4 and AP Top 25 CFB metrics from sportsdataverse-py."""
+"""Export CFB metrics and all-team scoring averages from sportsdataverse-py."""
 
 import argparse
 import json
@@ -203,6 +203,64 @@ def _payload(schedules: pl.DataFrame, metadata: dict, eligible: set, last_n=None
     return {"maxGames": int(max_games), "rows": rows}
 
 
+def _prediction_scoring_rows(schedules: pl.DataFrame, season: int) -> list[dict]:
+    played = (
+        schedules.select(
+            "season",
+            "home_team",
+            "away_team",
+            "home_score",
+            "away_score",
+        )
+        .with_columns(
+            pl.col("season").cast(pl.Int64, strict=False),
+            pl.col("home_score").cast(pl.Float64, strict=False),
+            pl.col("away_score").cast(pl.Float64, strict=False),
+        )
+        .filter(
+            (pl.col("season") == season)
+            & pl.col("home_team").is_not_null()
+            & pl.col("away_team").is_not_null()
+            & pl.col("home_score").is_not_null()
+            & pl.col("away_score").is_not_null()
+        )
+    )
+    team_games = pl.concat([
+        played.select(
+            "season",
+            team=pl.col("home_team"),
+            points_for=pl.col("home_score"),
+            points_against=pl.col("away_score"),
+        ),
+        played.select(
+            "season",
+            team=pl.col("away_team"),
+            points_for=pl.col("away_score"),
+            points_against=pl.col("home_score"),
+        ),
+    ])
+    return (
+        team_games.group_by("season", "team")
+        .agg(
+            games=pl.len(),
+            avg_points_for=pl.col("points_for").mean(),
+            avg_points_against=pl.col("points_against").mean(),
+            point_diff=(pl.col("points_for") - pl.col("points_against")).mean(),
+        )
+        .sort("team")
+        .to_dicts()
+    )
+
+
+def _prediction_scoring_payload(schedules: pl.DataFrame, season: int) -> dict:
+    return {
+        "source": "sportsdataverse-py",
+        "season": season,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "rows": _prediction_scoring_rows(schedules, season),
+    }
+
+
 def _write_json(path: Path, payload: object) -> None:
     content = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     size = len(content.encode("utf-8"))
@@ -388,11 +446,27 @@ def _current_futures(
     }
 
 
-def export_cfb_data(futures_only: bool = False) -> None:
+def export_cfb_data(
+    futures_only: bool = False,
+    prediction_scoring_only: bool = False,
+) -> None:
     current_season = datetime.now(timezone.utc).year
+    if futures_only and prediction_scoring_only:
+        raise ValueError("Choose either futures-only or prediction-scoring-only.")
+    if prediction_scoring_only:
+        schedules = _load_schedules([current_season])
+        _write_json(
+            OUTPUT_DIR / "prediction-scoring.json",
+            _prediction_scoring_payload(schedules, current_season),
+        )
+        return
     current_ap_ranks = _current_ap_ranks()
     if futures_only:
         schedules = _load_schedules([current_season])
+        _write_json(
+            OUTPUT_DIR / "prediction-scoring.json",
+            _prediction_scoring_payload(schedules, current_season),
+        )
         _write_json(
             OUTPUT_DIR / "futures.json",
             _current_futures(schedules, current_ap_ranks),
@@ -402,6 +476,10 @@ def export_cfb_data(futures_only: bool = False) -> None:
     schedules = _load_schedules(
         list(range(MIN_CFB_SEASON, current_season + 1))
     ).filter(pl.col("season") >= MIN_CFB_SEASON)
+    _write_json(
+        OUTPUT_DIR / "prediction-scoring.json",
+        _prediction_scoring_payload(schedules, current_season),
+    )
     _write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(schedules, current_season, "CFB"))
     metadata = _team_metadata(schedules, current_ap_ranks, current_season)
     eligible = _eligible_team_keys(metadata)
@@ -446,14 +524,23 @@ def export_cfb_data(futures_only: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
         "--futures-only",
         action="store_true",
-        help="Refresh only the next-game CFB matchups.",
+        help="Refresh current CFB scoring data and next-game matchups.",
+    )
+    group.add_argument(
+        "--prediction-scoring-only",
+        action="store_true",
+        help="Refresh current-season scoring averages for every CFB team.",
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    export_cfb_data(futures_only=args.futures_only)
+    export_cfb_data(
+        futures_only=args.futures_only,
+        prediction_scoring_only=args.prediction_scoring_only,
+    )
 
 
 if __name__ == "__main__":

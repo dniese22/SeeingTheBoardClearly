@@ -28,85 +28,6 @@ async function fetchSeasons(league = currentLeague) {
   return data;
 }
 
-function buildTeamRankingsMbbRows(data, season) {
-  const startSeason = Number(season) - 1;
-  const seasonData = data?.seasons?.[String(startSeason)];
-  if (data?.source !== "TeamRankings" || !seasonData) {
-    throw new Error(`TeamRankings CBB data is unavailable for ${season}.`);
-  }
-  const records = (value, label) => {
-    const match = /^(\d+)-(\d+)-(\d+)$/.exec(String(value ?? ""));
-    if (!match) {
-      throw new Error(`TeamRankings returned an invalid ${label}: ${value}`);
-    }
-    return { wins: Number(match[1]), losses: Number(match[2]), pushes: Number(match[3]) };
-  };
-  const number = (value) => {
-    if (value === null || value === undefined || value === "") return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  };
-  const winRows = seasonData.win;
-  const atsRows = seasonData.ats;
-  const totalRows = seasonData.over_under;
-  if (![winRows, atsRows, totalRows].every(Array.isArray)) {
-    throw new Error(`TeamRankings CBB data is incomplete for ${season}.`);
-  }
-  const byTeam = (rows) => new Map(rows.map((row) => [row.team, row]));
-  const winsByTeam = byTeam(winRows);
-  const atsByTeam = byTeam(atsRows);
-  const totalsByTeam = byTeam(totalRows);
-  const teams = [...new Set([...winsByTeam.keys(), ...atsByTeam.keys(), ...totalsByTeam.keys()])];
-  if (!teams.length || teams.some((team) => !team)) {
-    throw new Error(`TeamRankings CBB data has no valid teams for ${season}.`);
-  }
-  return teams.map((team) => {
-    const win = winsByTeam.get(team);
-    const ats = atsByTeam.get(team);
-    const totals = totalsByTeam.get(team);
-    const winRecord = records(win?.["Win-Loss Record"], "win record");
-    const atsRecord = records(ats?.["ATS Record"], "ATS record");
-    const overRecord = records(totals?.["Over Record"], "over record");
-    return {
-      season: Number(season),
-      team_name: team,
-      source: "TeamRankings",
-      games: winRecord.wins + winRecord.losses + winRecord.pushes,
-      win_wins: winRecord.wins,
-      win_losses: winRecord.losses,
-      win_pushes: winRecord.pushes,
-      win_pct: number(win?.["Win %"]),
-      ats_wins: atsRecord.wins,
-      ats_losses: atsRecord.losses,
-      ats_pushes: atsRecord.pushes,
-      ats_pct: number(ats?.["Cover %"]),
-      ats_line_diff: number(ats?.["ATS +/-"]),
-      over_wins: overRecord.wins,
-      over_losses: overRecord.losses,
-      over_pushes: overRecord.pushes,
-      over_pct: number(totals?.["Over %"]),
-      over_line_diff: number(totals?.["Total +/-"]),
-      under_wins: overRecord.losses,
-      under_losses: overRecord.wins,
-      under_pushes: overRecord.pushes,
-      under_pct: number(totals?.["Under %"]),
-      point_diff: number(win?.MOV),
-    };
-  });
-}
-
-let teamRankingsMbbDataCache = null;
-async function fetchTeamRankingsMbbData() {
-  if (!teamRankingsMbbDataCache) {
-    teamRankingsMbbDataCache = fetchJSON("./data/mbb/teamrankings.json", { cache: "no-store" })
-      .catch((error) => {
-        teamRankingsMbbDataCache = null;
-        throw error;
-      });
-  }
-  return teamRankingsMbbDataCache;
-}
-
 async function fetchMetrics(season, lastN, league = currentLeague) {
   const key = `${league}:${season ?? "all"}:${lastN ?? "full"}`;
   if (seasonMetricsCache.has(key)) {
@@ -141,11 +62,6 @@ async function fetchMetrics(season, lastN, league = currentLeague) {
   }
   seasonMetricsCache.set(key, data);
   return data;
-}
-
-async function fetchTeamRankingsMbbRows(season) {
-  const data = await fetchTeamRankingsMbbData();
-  return buildTeamRankingsMbbRows(data, season);
 }
 
 async function fetchFutures(league = currentLeague) {
@@ -239,7 +155,221 @@ function predictionCoverageNote(rows) {
   const total = rows.length;
   const totals = rows.filter((row) => row._total_prediction != null).length;
   const spreads = rows.filter((row) => row._home_cover_prediction != null).length;
-  return `Predictions available: Over/Under ${totals}/${total}; Home Cover ${spreads}/${total}. Missing inputs show as —.`;
+  const historicalTotals = rows.filter(
+    (row) => row._total_line_source === "TeamRankings"
+  ).length;
+  const historicalSpreads = rows.filter(
+    (row) => row._home_spread_source === "TeamRankings"
+  ).length;
+  const historical = historicalTotals || historicalSpreads
+    ? ` † uses current scoring averages adjusted by prior-season TeamRankings trends (${historicalTotals} totals, ${historicalSpreads} spreads).`
+    : "";
+  return `Predictions available: Over/Under ${totals}/${total}; Home Cover ${spreads}/${total}.${historical} Missing inputs show as —.`;
+}
+
+function normalizeHistoricalTeamName(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[.'’]/g, "")
+    .replace(/[()]/g, " ")
+    .replace(/&/g, " and ")
+    .replace(/\bwestern\b/g, "w")
+    .replace(/\b(north|n)\b/g, "n")
+    .replace(/\b(south|s)\b/g, "s")
+    .replace(/\b(east|e)\b/g, "e")
+    .replace(/\b(west|w)\b/g, "w")
+    .replace(/\b(state|st)\b/g, "st")
+    .replace(/\bsaint\b/g, "st")
+    .replace(/\buconn\b/g, "connecticut")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\bole miss\b/g, "mississippi");
+}
+
+const HISTORICAL_MASCOT_SUFFIXES = new Set([
+  "aggies", "bears", "blue devils", "bruins", "buckeyes", "bulldogs",
+  "cardinals", "chargers", "colonials", "commodores", "cougars", "cowboys",
+  "crimson tide", "demons", "devils", "eagles", "fighting irish", "flames",
+  "gators", "golden bears", "golden eagles", "golden gophers", "golden knights",
+  "golden hurricane", "golden flashes", "hawks", "huskies", "hurricanes",
+  "jaguars", "jayhawks", "knights", "lancers", "longhorns", "lumberjacks",
+  "mountaineers", "mustangs", "paladins", "panthers", "patriots", "phoenix",
+  "pirates", "rebels", "red raiders", "rams", "razorbacks", "runnin rebels",
+  "scarlet knights", "seminoles", "sooners", "spartans", "terrapins", "tigers",
+  "tommies", "trojans", "volunteers", "warriors", "wildcats", "wolf pack",
+  "wolverines",
+]);
+
+function isSafeHistoricalPrefix(shorter, longer) {
+  const shorterWords = shorter.split(" ");
+  const longerWords = longer.split(" ");
+  if (shorterWords.length !== 1) return true;
+  const suffix = longerWords.slice(shorterWords.length).join(" ");
+  return HISTORICAL_MASCOT_SUFFIXES.has(suffix);
+}
+
+function findHistoricalTeamRow(rows, teamName) {
+  const target = normalizeHistoricalTeamName(teamName);
+  if (!target) return null;
+  const matches = rows.filter((row) => {
+    const candidate = normalizeHistoricalTeamName(row.team);
+    if (candidate === target) return true;
+    if (candidate.startsWith(`${target} `)) {
+      return isSafeHistoricalPrefix(target, candidate);
+    }
+    if (target.startsWith(`${candidate} `)) {
+      return isSafeHistoricalPrefix(candidate, target);
+    }
+    return false;
+  });
+  if (matches.length === 1) return matches[0];
+  const exact = matches.filter(
+    (row) => normalizeHistoricalTeamName(row.team) === target
+  );
+  return exact.length === 1 ? exact[0] : null;
+}
+
+function buildTeamRankingsPredictionFallbacks(
+  games,
+  rankingData,
+  scoringMetrics,
+  league,
+  season,
+  marketLines = new Map()
+) {
+  const rankingSeason = String(league === "MBB" ? season - 2 : season - 1);
+  const source = rankingData?.seasons?.[rankingSeason];
+  if (rankingData?.source !== "TeamRankings" || !source) {
+    throw new Error(`TeamRankings historical data is unavailable for ${rankingSeason}.`);
+  }
+  const required = league === "MBB" ? "MBB" : "CFB";
+  if (rankingData.league && rankingData.league !== required) {
+    throw new Error(`TeamRankings data is for ${rankingData.league}, not ${required}.`);
+  }
+  const winRows = source.win;
+  const atsRows = source.ats;
+  const totalRows = source.over_under;
+  if (![winRows, atsRows, totalRows].every(Array.isArray)) {
+    throw new Error(`TeamRankings historical tables are incomplete for ${rankingSeason}.`);
+  }
+  const metricRows = scoringMetrics.map((row) => ({
+    ...row,
+    team: row.team_name ?? row.team,
+  }));
+  const isMissing = (value) => value === null || value === undefined || value === "";
+  const finite = (value) => {
+    const number = Number(value);
+    return !isMissing(value) && Number.isFinite(number) ? number : null;
+  };
+  const estimatedTeamLines = new Map();
+  for (const team of new Set([
+    ...winRows.map((row) => row.team),
+    ...atsRows.map((row) => row.team),
+    ...totalRows.map((row) => row.team),
+  ])) {
+    const win = findHistoricalTeamRow(winRows, team);
+    const ats = findHistoricalTeamRow(atsRows, team);
+    const totals = findHistoricalTeamRow(totalRows, team);
+    const metric = findHistoricalTeamRow(metricRows, team);
+    const marginOfVictory = finite(win?.MOV);
+    const atsMargin = finite(ats?.["ATS +/-"] ?? win?.["ATS +/-"]);
+    const totalMargin = finite(totals?.["Total +/-"]);
+    const avgFor = finite(metric?.avg_points_for);
+    const avgAgainst = finite(metric?.avg_points_against);
+    estimatedTeamLines.set(normalizeHistoricalTeamName(team), {
+      total: avgFor === null || avgAgainst === null || totalMargin === null
+        ? null : avgFor + avgAgainst - totalMargin,
+      spread: marginOfVictory === null || atsMargin === null
+        ? null : atsMargin - marginOfVictory,
+    });
+  }
+
+  const lineForTeam = (team) => {
+    const target = normalizeHistoricalTeamName(team);
+    const exact = estimatedTeamLines.get(target);
+    if (exact) return exact;
+    const matches = [...estimatedTeamLines.entries()].filter(
+      ([candidate]) =>
+        (candidate.startsWith(`${target} `) && isSafeHistoricalPrefix(target, candidate)) ||
+        (target.startsWith(`${candidate} `) && isSafeHistoricalPrefix(candidate, target))
+    );
+    return matches.length === 1 ? matches[0][1] : null;
+  };
+  return new Map(games.map((game) => {
+    const id = String(league === "MBB" ? game.game_id : game.event_id);
+    const market = marketLines.get(id) ??
+      marketLines.get(`${canonicalTeamCode(game.away_team)}@${canonicalTeamCode(game.home_team)}`) ??
+      {};
+    const away = lineForTeam(game.away_team);
+    const home = lineForTeam(game.home_team);
+    const historicalTotal = [away?.total, home?.total].filter(Number.isFinite);
+    const historicalHomeSpreads = [
+      Number.isFinite(home?.spread) ? home.spread : null,
+      Number.isFinite(away?.spread) ? -away.spread : null,
+    ].filter(Number.isFinite);
+    const actualTotal = finite(market.total_line ?? game.total_line);
+    const actualSpread = finite(
+      market.home_spread_close_line ?? market.home_spread ?? game.home_spread
+    );
+    return [id, {
+      total: actualTotal === null && historicalTotal.length
+        ? historicalTotal.reduce((sum, value) => sum + value, 0) / historicalTotal.length
+        : null,
+      homeSpread: actualSpread === null && historicalHomeSpreads.length
+        ? historicalHomeSpreads.reduce((sum, value) => sum + value, 0) / historicalHomeSpreads.length
+        : null,
+    }];
+  }));
+}
+
+async function fetchTeamRankingsPredictionFallbacks(
+  games,
+  league,
+  season,
+  scoringRows,
+  marketLines = new Map()
+) {
+  const rankingData = await fetchJSON(
+    `${leagueDataPath(league)}/teamrankings.json`,
+    { cache: "no-store" }
+  );
+  return buildTeamRankingsPredictionFallbacks(
+    games,
+    rankingData,
+    scoringRows,
+    league,
+    Number(season),
+    marketLines
+  );
+}
+
+async function fetchSupplementalCfbPredictionScoring(season, primaryRows) {
+  const data = await fetchJSON(
+    `${leagueDataPath("CFB")}/prediction-scoring.json`,
+    { cache: "no-store" }
+  );
+  if (
+    data.source !== "sportsdataverse-py" ||
+    data.season !== Number(season) ||
+    !Number.isFinite(Date.parse(data.generated_at)) ||
+    !Array.isArray(data.rows) ||
+    data.rows.some((row) =>
+      !row || row.season !== Number(season) ||
+      typeof row.team !== "string" || !row.team.trim() ||
+      !Number.isInteger(row.games) || row.games < 1 ||
+      !Number.isFinite(row.avg_points_for) ||
+      !Number.isFinite(row.avg_points_against) ||
+      !Number.isFinite(row.point_diff)
+    ) ||
+    new Set(data.rows.map((row) => row.team)).size !== data.rows.length
+  ) {
+    throw new Error("Supplemental CFB prediction scoring data is invalid.");
+  }
+  const primaryTeams = new Set(
+    primaryRows.map((row) => String(row.team_name ?? row.team))
+  );
+  return data.rows.filter((row) => !primaryTeams.has(row.team));
 }
 
 async function fetchCollegeSportsGameOdds(league) {
@@ -462,9 +592,14 @@ function buildFuturesMetrics(
   seasonRows,
   bettingLines = new Map(),
   sportsGameOddsTeamTotals = new Map(),
-  cfbTeamTotals = new Map()
+  cfbTeamTotals = new Map(),
+  predictionLineFallbacks = new Map(),
+  supplementalPredictionRows = []
 ) {
-  const teamStats = new Map(seasonRows.map((row) => [getTeamName(row), row]));
+  const teamStats = new Map(
+    supplementalPredictionRows.map((row) => [getTeamName(row), row])
+  );
+  seasonRows.forEach((row) => teamStats.set(getTeamName(row), row));
   const teamStatsById = new Map(
     seasonRows.filter((row) => row.team_id != null).map((row) => [String(row.team_id), row])
   );
@@ -515,6 +650,14 @@ function buildFuturesMetrics(
     const teamTotals = sportsGameOddsTeamTotals.get(
       `${canonicalTeamCode(awayTeam)}@${canonicalTeamCode(homeTeam)}`
     );
+    const fallbackLines = predictionLineFallbacks.get(String(game.game_id ?? game.event_id)) ?? {};
+    const hasLine = (value) => value !== null && value !== undefined &&
+      value !== "" && Number.isFinite(Number(value));
+    const hasMarketTotal = hasLine(bettingLine?.total_line);
+    const hasMarketSpread = hasLine(bettingLine?.home_spread_close_line);
+    const totalLine = hasMarketTotal ? bettingLine.total_line : fallbackLines.total;
+    const homeSpread = hasMarketSpread
+      ? bettingLine.home_spread_close_line : fallbackLines.homeSpread;
     const cfbTotals = game.event_id ? cfbTeamTotals.get(String(game.event_id)) : null;
     const awayTeamTotal = formatBettingLine(
       currentLeague === "MBB" ? game.away_team_total :
@@ -546,12 +689,16 @@ function buildFuturesMetrics(
       _total_prediction: predictGameTotal(
         awayStats?.avg_points_for, awayStats?.avg_points_against,
         homeStats?.avg_points_for, homeStats?.avg_points_against,
-        bettingLine?.total_line
+        totalLine
       ),
       _home_cover_prediction: predictHomeCover(
         homeStats?.point_diff, homeStats?.avg_points_for,
-        awayStats?.avg_points_for, bettingLine?.home_spread_close_line
+        awayStats?.avg_points_for, homeSpread
       ),
+      _total_line_source: hasMarketTotal
+        ? "market" : fallbackLines.total != null ? "TeamRankings" : null,
+      _home_spread_source: hasMarketSpread
+        ? "market" : fallbackLines.homeSpread != null ? "TeamRankings" : null,
       away_implied_total: calculateImpliedTeamTotal(
         bettingLine?.total_line,
         bettingLine?.away_spread_close_line

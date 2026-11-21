@@ -7,7 +7,6 @@ const tableTitle = document.getElementById("tableTitle");
 const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
 const predictionsViewButton = document.getElementById("predictionsViewButton");
-const teamRankingsViewButton = document.getElementById("teamRankingsViewButton");
 const teamLocationToggle = document.getElementById("teamLocationToggle");
 const valueModeToggle = document.getElementById("valueModeToggle");
 const overallLocationButton = document.getElementById("overallLocationButton");
@@ -287,10 +286,6 @@ function getTableColumns() {
     ];
   }
 
-  if (currentView === "teamrankings") {
-    return getMbbTeamRankingsColumns();
-  }
-
   if (currentLeague === "MBB" && currentView !== "futures") {
     return getMbbHistoryColumns();
   }
@@ -520,10 +515,8 @@ function teamMatchesFilter(row) {
 function updateViewUI() {
   const matchupView = currentView === "futures" || currentView === "predictions";
   const predictionsView = currentView === "predictions";
-  const teamRankingsView = currentView === "teamrankings";
   const isMbb = currentLeague === "MBB";
   tableTitle.textContent = predictionsView ? "Matchup Predictions"
-    : teamRankingsView ? "TeamRankings CBB Trends"
     : matchupView ? "Matchup Stats" : "Team Stats";
   percentagesViewButton.setAttribute(
     "aria-pressed",
@@ -531,21 +524,19 @@ function updateViewUI() {
   );
   futuresViewButton.setAttribute("aria-pressed", String(currentView === "futures"));
   predictionsViewButton.setAttribute("aria-pressed", String(predictionsView));
-  teamRankingsViewButton.hidden = !isMbb;
-  teamRankingsViewButton.setAttribute("aria-pressed", String(teamRankingsView));
-  gamesCard.hidden = teamRankingsView;
-  riskCard.hidden = predictionsView || teamRankingsView;
+  gamesCard.hidden = false;
+  riskCard.hidden = predictionsView;
   metricControls.hidden = false;
   valueModeToggle.hidden = predictionsView;
   columnVisibilityPanel.hidden = false;
   teamControl.hidden = matchupView;
   seasonControl.hidden = matchupView;
   bettingViewToggle.hidden = false;
-  highPercentageToggle.hidden = teamRankingsView;
+  highPercentageToggle.hidden = false;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
-  mbbTeamFilterControl.hidden = !isMbb || teamRankingsView;
-  teamLocationToggle.hidden = matchupView || teamRankingsView;
-  seasonSelect.disabled = !matchupView && selectedTeam !== "" && !teamRankingsView;
+  mbbTeamFilterControl.hidden = !isMbb;
+  teamLocationToggle.hidden = matchupView;
+  seasonSelect.disabled = !matchupView && selectedTeam !== "";
   nflTab.setAttribute("aria-selected", String(currentLeague === "NFL"));
   cfbTab.setAttribute("aria-selected", String(currentLeague === "CFB"));
   mbbTab.setAttribute("aria-selected", String(isMbb));
@@ -585,26 +576,6 @@ function populateSeasonDropdown() {
   }
 }
 
-function populateTeamRankingsSeasonDropdown(data, selectedSeason) {
-  const teamRankingsSeasons = Object.keys(data?.seasons ?? {})
-    .map((season) => Number(season) + 1)
-    .filter(Number.isInteger)
-    .sort((a, b) => a - b);
-  if (!teamRankingsSeasons.length) {
-    throw new Error("No TeamRankings CBB seasons are available.");
-  }
-  seasonSelect.replaceChildren();
-  teamRankingsSeasons.forEach((season) => {
-    const option = document.createElement("option");
-    option.value = String(season);
-    option.textContent = formatSeasonLabel(season, "MBB");
-    seasonSelect.appendChild(option);
-  });
-  seasonSelect.value = teamRankingsSeasons.includes(selectedSeason)
-    ? String(selectedSeason)
-    : String(teamRankingsSeasons[teamRankingsSeasons.length - 1]);
-}
-
 function populateTeamDropdown(teamRows) {
   teamSelect.replaceChildren();
   const allOption = document.createElement("option");
@@ -614,7 +585,7 @@ function populateTeamDropdown(teamRows) {
   const teams = [
     ...new Set(
       teamRows
-        .filter((row) => currentView === "teamrankings" || teamMatchesFilter(row))
+        .filter(teamMatchesFilter)
         .map(getTeamName)
         .filter((name) => name && name !== "Unknown")
     ),
@@ -643,24 +614,6 @@ async function loadCurrentView() {
   }
 
   try {
-    if (view === "teamrankings" && league === "MBB") {
-      statusEl.textContent = "Loading TeamRankings CBB season trends...";
-      const data = await fetchTeamRankingsMbbData();
-      if (version !== requestVersion || currentView !== view || currentLeague !== league) {
-        return;
-      }
-      populateTeamRankingsSeasonDropdown(data, season);
-      const teamRows = buildTeamRankingsMbbRows(data, Number(seasonSelect.value));
-      populateTeamDropdown(teamRows);
-      metrics = selectedTeam
-        ? teamRows.filter((row) => row.team_name === selectedTeam)
-        : teamRows;
-      renderTable();
-      statusEl.textContent =
-        `Loaded ${metrics.length} TeamRankings CBB team trends for ${formatSeasonLabel(Number(seasonSelect.value), league)}.`;
-      return;
-    }
-
     if (view !== "percentages") {
       statusEl.textContent = "Loading betting futures...";
       if (league === "MBB") {
@@ -738,8 +691,7 @@ async function loadCurrentView() {
         return;
       }
 
-      metrics = buildFuturesMetrics(
-        futures.games.filter(cfbGameMatchesFilter).map((game) => {
+      const matchupGames = futures.games.filter(cfbGameMatchesFilter).map((game) => {
           if (league === "NFL") {
             mergeNflBettingLines(game, bettingLines, sportsGameOddsTeamTotals);
             return game;
@@ -762,11 +714,44 @@ async function loadCurrentView() {
             { away_team_total: supplemental.away_team_total, home_team_total: supplemental.home_team_total }
           ));
           return game;
-        }),
+        });
+      let predictionLineFallbacks = new Map();
+      let predictionLineError = null;
+      let supplementalPredictionRows = [];
+      let predictionScoringError = null;
+      if (view === "predictions" && league === "CFB") {
+        try {
+          supplementalPredictionRows = await fetchSupplementalCfbPredictionScoring(
+            futures.season,
+            full.rows
+          );
+          if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+        } catch (error) {
+          console.error(error);
+          predictionScoringError = error;
+        }
+        try {
+          predictionLineFallbacks = await fetchTeamRankingsPredictionFallbacks(
+            matchupGames,
+            league,
+            futures.season,
+            [...full.rows, ...supplementalPredictionRows],
+            bettingLines
+          );
+          if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+        } catch (error) {
+          console.error(error);
+          predictionLineError = error;
+        }
+      }
+      metrics = buildFuturesMetrics(
+        matchupGames,
         seasonMetrics.rows,
         bettingLines,
         sportsGameOddsTeamTotals,
-        cfbTeamTotals
+        cfbTeamTotals,
+        predictionLineFallbacks,
+        supplementalPredictionRows
       );
       let predictionHistoryError = null;
       if (view === "predictions") {
@@ -801,7 +786,7 @@ async function loadCurrentView() {
       const impliedNote = view === "predictions"
         ? "" : " * indicates an implied total and its corresponding average difference.";
       statusEl.textContent = metrics.length
-        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${view === "predictions" ? ` ${predictionCoverageNote(metrics)}` : ""}${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : ""}${impliedNote}`
+        ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${view === "predictions" ? ` ${predictionCoverageNote(metrics)}` : ""}${predictionLineError ? ` Historical line estimates unavailable: ${predictionLineError.message}.` : ""}${predictionScoringError ? ` Supplemental CFB scoring unavailable: ${predictionScoringError.message}.` : ""}${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;
       return;
     }
@@ -881,8 +866,6 @@ function handleLeagueChange(league) {
   if (league === "MBB") {
     currentView = "percentages";
     teamLocation = "overall";
-  } else if (currentView === "teamrankings") {
-    currentView = "percentages";
   }
   updateViewUI();
   initializeLeagueData(league);
@@ -907,14 +890,6 @@ function handleMbbTeamFilterChange() {
 function handleViewChange(view) {
   if (currentView === view) {
     return;
-  }
-  if (currentLeague === "MBB" && currentView === "teamrankings" && view !== "teamrankings") {
-    populateSeasonDropdown();
-  }
-  if (view === "teamrankings" || currentView === "teamrankings") {
-    selectedTeam = "";
-    highPercentageFilterEnabled = false;
-    teamLocation = "overall";
   }
   currentView = view;
   clearColumnLogic();
@@ -982,9 +957,6 @@ futuresViewButton.addEventListener("click", () => {
 });
 predictionsViewButton.addEventListener("click", () => {
   handleViewChange("predictions");
-});
-teamRankingsViewButton.addEventListener("click", () => {
-  handleViewChange("teamrankings");
 });
 overallLocationButton.addEventListener("click", () => {
   handleTeamLocationChange("overall");
