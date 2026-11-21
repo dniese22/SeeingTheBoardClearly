@@ -78,14 +78,14 @@ class EspnHistoryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "ESPN failure"):
                 backfill(self.games, {"history": {}}, self.teams)
 
-    def test_november_dayton_scope_and_december_resume(self):
+    def test_backfill_includes_all_teams_in_november_and_december(self):
         teams = {**self.teams, 300: {"name": "Other", "conference": "ACC"}}
         other = schedule_game(2027, 28, "2026-11-07T19:00:00Z",
                               300, "Other", 150, "Duke", completed=True)
         games = pl.concat([self.games, pl.DataFrame([other])])
         with patch("mbb_espn_history._fetch_game", return_value={}) as fetch:
             backfill(games, {"history": {}}, teams, now=datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc))
-            self.assertEqual([call.args[0] for call in fetch.call_args_list], ["26"])
+            self.assertCountEqual([call.args[0] for call in fetch.call_args_list], ["26", "28"])
             fetch.reset_mock()
             backfill(games, {"history": {}}, teams, now=datetime(2026, 12, 1, tzinfo=timezone.utc))
             self.assertCountEqual([call.args[0] for call in fetch.call_args_list], ["26", "28"])

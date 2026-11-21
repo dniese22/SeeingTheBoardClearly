@@ -2,7 +2,7 @@ name: Update Men's Basketball Schedule
 
 on:
   schedule:
-    - cron: "0 4,10,16,22 * * *"
+    - cron: "0 */3 * * *"
   workflow_dispatch: {}
   workflow_call:
     inputs:

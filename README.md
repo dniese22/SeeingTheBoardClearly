@@ -230,7 +230,7 @@ lines used for Over and Cover ATS. They are snapshots, not guaranteed closing
 lines. Games without saved lines remain blank for those metrics.
 
 The **Update Men's Basketball Schedule** workflow also fetches ESPN's public
-men's basketball scoreboard four times daily, without an API key. It collects
+men's basketball scoreboard every three hours, without an API key. It collects
 available DraftKings moneylines, spreads, and game totals for scheduled games
 within seven days, matching ESPN game and team IDs and start times to the
 published schedule. It does not collect actual team totals or historical
@@ -239,12 +239,11 @@ in Matchup Stats; missing fields fall back to those feeds. Coverage is incomplet
 and the undocumented ESPN feed or its markets may change. A failed ESPN refresh
 retains the previous odds file while the schedule can still be published.
 
-**November 2026 temporary scope:** The Odds API and ESPN historical backfill
-are restricted to games involving Dayton through November 30 UTC. The key-free
-ESPN scoreboard described above is not limited to Dayton. The Odds API event list is
+**November 2026 temporary scope:** The Odds API is restricted to games involving
+Dayton through November 30 UTC. The key-free ESPN scoreboard and historical
+backfill are not limited to Dayton. The Odds API event list is
 used to identify Dayton games before requesting game lines and team totals
-by event ID. ESPN closing-line backfills
-are also limited to Dayton games during this period, and CBB SportsGameOdds
+by event ID. CBB SportsGameOdds
 requests are paused, including the legacy standalone collector and probe.
 Previously saved historical odds and the all-team schedule remain available;
 the refreshed Odds API futures file contains only Dayton games. Previously
