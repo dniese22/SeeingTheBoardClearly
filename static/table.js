@@ -198,7 +198,7 @@ function updateColumnLogic(columns) {
 }
 
 function getColumnExplanation(column) {
-  const history = currentView === "percentages";
+  const history = currentView === "percentages" || currentView === "teamrankings";
   const record = metricDisplayMode === "record";
   switch (column.key) {
     case "season": return "Season year";
@@ -441,6 +441,14 @@ function getDisplayValue(row, column) {
       ? "—"
       : Number(value).toFixed(1);
   }
+  if (
+    currentView === "teamrankings" &&
+    ["point_diff", "ats_line_diff", "over_line_diff"].includes(column.key)
+  ) {
+    return value === null || value === undefined || !Number.isFinite(Number(value))
+      ? "—"
+      : Number(value).toFixed(1);
+  }
   if (column.type === "percentage") {
     const displayValue = metricDisplayMode === "record"
       ? formatMetricRecord(row, column.key)
@@ -571,6 +579,7 @@ const futuresSortKeys = new Set([
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
   "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record",
+  "under_pct", "point_diff", "ats_line_diff", "over_line_diff",
 ]);
 
 function defaultHistorySortDirection(key) {
@@ -758,11 +767,11 @@ function renderTable() {
   );
   table.classList.toggle(
     "mbb-history",
-    currentLeague === "MBB" && currentView === "percentages"
+    currentLeague === "MBB" && (currentView === "percentages" || currentView === "teamrankings")
   );
   table.classList.toggle(
     "mbb-futures",
-    currentLeague === "MBB" && currentView !== "percentages"
+    currentLeague === "MBB" && (currentView === "futures" || currentView === "predictions")
   );
   columns.forEach((column) => {
     const th = document.createElement("th");
@@ -783,10 +792,11 @@ function renderTable() {
     } else {
       content.textContent = column.label;
     }
+    const historyView = currentView === "percentages" || currentView === "teamrankings";
     const futuresSortable = currentView === "futures" && futuresSortKeys.has(column.key);
     const matchupSortable = currentView !== "percentages" && column.key === "matchup";
     const predictionSortable = currentView === "predictions" && column.key === "will_go_over";
-    if ((currentView === "percentages" && historySortKeys.has(column.key)) ||
+    if ((historyView && historySortKeys.has(column.key)) ||
         futuresSortable || matchupSortable || predictionSortable) {
       const button = document.createElement("button");
       button.type = "button";
@@ -852,7 +862,8 @@ function renderTable() {
     footer.appendChild(logicButton);
     footerRow.appendChild(footer);
   });
-  const renderedMetrics = currentView !== "percentages" ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
+  const renderedMetrics = currentView === "futures" || currentView === "predictions"
+    ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
   );
@@ -950,7 +961,7 @@ function renderTable() {
     const cell = document.createElement("td");
     cell.colSpan = columns.length;
     cell.textContent =
-      currentView !== "percentages"
+      currentView === "futures" || currentView === "predictions"
         ? "No upcoming matchups found."
         : historicalView
           ? `No historical statistics found for ${selectedTeam}.`

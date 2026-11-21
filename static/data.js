@@ -28,6 +28,85 @@ async function fetchSeasons(league = currentLeague) {
   return data;
 }
 
+function buildTeamRankingsMbbRows(data, season) {
+  const startSeason = Number(season) - 1;
+  const seasonData = data?.seasons?.[String(startSeason)];
+  if (data?.source !== "TeamRankings" || !seasonData) {
+    throw new Error(`TeamRankings CBB data is unavailable for ${season}.`);
+  }
+  const records = (value, label) => {
+    const match = /^(\d+)-(\d+)-(\d+)$/.exec(String(value ?? ""));
+    if (!match) {
+      throw new Error(`TeamRankings returned an invalid ${label}: ${value}`);
+    }
+    return { wins: Number(match[1]), losses: Number(match[2]), pushes: Number(match[3]) };
+  };
+  const number = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const winRows = seasonData.win;
+  const atsRows = seasonData.ats;
+  const totalRows = seasonData.over_under;
+  if (![winRows, atsRows, totalRows].every(Array.isArray)) {
+    throw new Error(`TeamRankings CBB data is incomplete for ${season}.`);
+  }
+  const byTeam = (rows) => new Map(rows.map((row) => [row.team, row]));
+  const winsByTeam = byTeam(winRows);
+  const atsByTeam = byTeam(atsRows);
+  const totalsByTeam = byTeam(totalRows);
+  const teams = [...new Set([...winsByTeam.keys(), ...atsByTeam.keys(), ...totalsByTeam.keys()])];
+  if (!teams.length || teams.some((team) => !team)) {
+    throw new Error(`TeamRankings CBB data has no valid teams for ${season}.`);
+  }
+  return teams.map((team) => {
+    const win = winsByTeam.get(team);
+    const ats = atsByTeam.get(team);
+    const totals = totalsByTeam.get(team);
+    const winRecord = records(win?.["Win-Loss Record"], "win record");
+    const atsRecord = records(ats?.["ATS Record"], "ATS record");
+    const overRecord = records(totals?.["Over Record"], "over record");
+    return {
+      season: Number(season),
+      team_name: team,
+      source: "TeamRankings",
+      games: winRecord.wins + winRecord.losses + winRecord.pushes,
+      win_wins: winRecord.wins,
+      win_losses: winRecord.losses,
+      win_pushes: winRecord.pushes,
+      win_pct: number(win?.["Win %"]),
+      ats_wins: atsRecord.wins,
+      ats_losses: atsRecord.losses,
+      ats_pushes: atsRecord.pushes,
+      ats_pct: number(ats?.["Cover %"]),
+      ats_line_diff: number(ats?.["ATS +/-"]),
+      over_wins: overRecord.wins,
+      over_losses: overRecord.losses,
+      over_pushes: overRecord.pushes,
+      over_pct: number(totals?.["Over %"]),
+      over_line_diff: number(totals?.["Total +/-"]),
+      under_wins: overRecord.losses,
+      under_losses: overRecord.wins,
+      under_pushes: overRecord.pushes,
+      under_pct: number(totals?.["Under %"]),
+      point_diff: number(win?.MOV),
+    };
+  });
+}
+
+let teamRankingsMbbDataCache = null;
+async function fetchTeamRankingsMbbData() {
+  if (!teamRankingsMbbDataCache) {
+    teamRankingsMbbDataCache = fetchJSON("./data/mbb/teamrankings.json", { cache: "no-store" })
+      .catch((error) => {
+        teamRankingsMbbDataCache = null;
+        throw error;
+      });
+  }
+  return teamRankingsMbbDataCache;
+}
+
 async function fetchMetrics(season, lastN, league = currentLeague) {
   const key = `${league}:${season ?? "all"}:${lastN ?? "full"}`;
   if (seasonMetricsCache.has(key)) {
@@ -62,6 +141,11 @@ async function fetchMetrics(season, lastN, league = currentLeague) {
   }
   seasonMetricsCache.set(key, data);
   return data;
+}
+
+async function fetchTeamRankingsMbbRows(season) {
+  const data = await fetchTeamRankingsMbbData();
+  return buildTeamRankingsMbbRows(data, season);
 }
 
 async function fetchFutures(league = currentLeague) {
@@ -149,6 +233,13 @@ function calculatePredictionRecord(games, league, lastN, kind = "total") {
     record[bet.outcome]++;
   }
   return record;
+}
+
+function predictionCoverageNote(rows) {
+  const total = rows.length;
+  const totals = rows.filter((row) => row._total_prediction != null).length;
+  const spreads = rows.filter((row) => row._home_cover_prediction != null).length;
+  return `Predictions available: Over/Under ${totals}/${total}; Home Cover ${spreads}/${total}. Missing inputs show as —.`;
 }
 
 async function fetchCollegeSportsGameOdds(league) {

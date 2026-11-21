@@ -1,6 +1,20 @@
 # SeeingTheBoardClear
 This repository is for code for a website to view betting trends.
 
+The `teamrankings_mbb.py` exporter pulls public NCAA basketball win/loss, ATS,
+and over/under trend tables beginning with the 2019-20 season and saves a static
+cache at `static/data/mbb/teamrankings.json`. In the CBB tab, **TeamRankings**
+shows each season's win/ATS/over-under records, percentages, margin of victory,
+ATS margin, and total margin. Run `python teamrankings_mbb.py --start-season
+2019` to refresh the cache. The exporter honors TeamRankings' 10-second crawl
+delay; use `--no-delay` only for testing. These are season-level team trends,
+not per-game prediction inputs.
+
+The CBB and CFB **Predictions** tables use team scoring averages and actual
+game totals/spreads when available. They show a dash when a matchup is missing
+an input, and the status line reports prediction coverage; they do not
+substitute season trend percentages or fabricate betting lines.
+
 NFL Team Stats is maintained from the 2016 season onward, and CFB
 Team Stats from the 2023 season onward. Seasonal data pulls and exports
 use those cutoffs.
