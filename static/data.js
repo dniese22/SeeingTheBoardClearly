@@ -711,6 +711,8 @@ function buildFuturesMetrics(
       ),
       _projected_total: projectedScores?.total ?? null,
       _home_cover_edge: homeCoverEdge,
+      _prediction_total_line: totalLine,
+      _prediction_home_spread: homeSpread,
       _total_prediction: predictGameTotal(projectedScores?.total, totalLine),
       _home_cover_prediction: predictHomeCover(homeCoverEdge),
       _total_line_source: hasMarketTotal

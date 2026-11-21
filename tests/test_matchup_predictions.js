@@ -24,15 +24,15 @@ vm.runInContext(`
 
 for (const league of ["NFL", "CFB", "MBB"]) {
   for (const [awayFor, awayAgainst, homeFor, homeAgainst, total, expected] of [
-    [24, 21, 27, 23, 45.5, "OVER\nTotal: 47.5"],
-    [24, 21, 27, 23, 47.5, "UNDER\nTotal: 47.5"],
-    [24, 21, 27, 23, 48, "UNDER\nTotal: 47.5"],
-    [28, 10, 25, 10, 45, "UNDER\nTotal: 36.5"],
-    [0, 0, 0, 0, 0, "UNDER\nTotal: 0.0"],
-    [null, 21, 27, 23, 45, "—"],
-    [24, null, 27, 23, 45, "—"],
-    [24, 21, null, 23, 45, "—"],
-    [24, 21, 27, null, 45, "—"],
+    [24, 21, 27, 23, 45.5, "OVER (45.5)\nTotal: 47.5"],
+    [24, 21, 27, 23, 47.5, "UNDER (47.5)\nTotal: 47.5"],
+    [24, 21, 27, 23, 48, "UNDER (48)\nTotal: 47.5"],
+    [28, 10, 25, 10, 45, "UNDER (45)\nTotal: 36.5"],
+    [0, 0, 0, 0, 0, "UNDER (0)\nTotal: 0.0"],
+    [null, 21, 27, 23, 45, "— (45)\nTotal: 47.5"],
+    [24, null, 27, 23, 45, "— (45)\nTotal: 47.5"],
+    [24, 21, null, 23, 45, "— (45)\nTotal: 47.5"],
+    [24, 21, 27, null, 45, "— (45)\nTotal: 47.5"],
     [24, 21, 27, 23, null, "—\nTotal: 47.5"],
     [24, 21, 27, "", 45, "—"],
     [24, 21, 27, Infinity, 45, "—"],
@@ -71,7 +71,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
     {team: "Home", team_id: 2, avg_points_for: 27, avg_points_against: 22}];
   const row = context.buildFuturesMetrics([game], stats, new Map([["1", {home_spread_close_line: "-3"}]]))[0];
   assert.equal(context.getDisplayValue(row, {type: "cover-prediction"}),
-    "COVER\nEdge: +1.0", league);
+    "COVER (-3)\nEdge: +1.0", league);
 }
 assert.equal(context.getDisplayValue({}, {type: "cover-prediction"}), "—");
 
@@ -117,9 +117,9 @@ const historicalPrediction = context.buildFuturesMetrics(
   new Map(), new Map(), new Map(), fallbackLines
 )[0];
 assert.equal(context.getDisplayValue(historicalPrediction, {type: "over-prediction"}),
-  "OVER†\nTotal: 48.5");
+  "OVER† (47.5)\nTotal: 48.5");
 assert.equal(context.getDisplayValue(historicalPrediction, {type: "cover-prediction"}),
-  "NOT COVER†\nEdge: -3.5");
+  "NOT COVER† (0)\nEdge: -3.5");
 const actualLines = context.buildTeamRankingsPredictionFallbacks(
   historicalGames,
   historicalRanks,

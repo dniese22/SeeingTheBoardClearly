@@ -204,8 +204,8 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "Projected total = expected home points + expected away points; each expected score averages that team's points scored and its opponent's points allowed. OVER if above the game total, otherwise UNDER. The projected total appears below the pick. † marks an estimated line. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
-    case "will_home_cover": return "Expected home and away points each average that team's points scored and its opponent's points allowed. Cover edge = projected home margin + home spread. It is measured in points: a positive edge favors the home team covering; a negative edge favors them not covering. For example, a projected home win by 6 with a home spread of -4 gives an edge of +2.0, a projected cover by 2 points. COVER if positive; otherwise NOT COVER. The edge appears below the pick. † marks an estimated spread. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_go_over": return "Projected total = expected home points + expected away points; each expected score averages that team's points scored and its opponent's points allowed. OVER if above the game total, otherwise UNDER. The betting total appears in parentheses; the projected total appears below the pick. † marks an estimated line. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_home_cover": return "Expected home and away points each average that team's points scored and its opponent's points allowed. Cover edge = projected home margin + home spread. It is measured in points: a positive edge favors the home team covering; a negative edge favors them not covering. For example, a projected home win by 6 with a home spread of -4 gives an edge of +2.0, a projected cover by 2 points. COVER if positive; otherwise NOT COVER. The home spread appears in parentheses; the edge appears below the pick. † marks an estimated spread. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -293,15 +293,21 @@ function getDisplayValue(row, column) {
     return `${matchup}\n${formatFuturesStart(row)}`;
   }
   if (column.type === "over-prediction") {
-    const prediction = row._total_prediction == null ? "—" :
+    const pick = row._total_prediction == null ? "—" :
       `${row._total_prediction}${row._total_line_source === "TeamRankings" ? "†" : ""}`;
+    const line = Number.isFinite(row._prediction_total_line)
+      ? ` (${Number(row._prediction_total_line)})` : "";
+    const prediction = `${pick}${line}`;
     const projectedTotal = Number.isFinite(row._projected_total)
       ? row._projected_total.toFixed(1) : null;
     return projectedTotal === null ? prediction : `${prediction}\nTotal: ${projectedTotal}`;
   }
   if (column.type === "cover-prediction") {
-    const prediction = row._home_cover_prediction == null ? "—" :
+    const pick = row._home_cover_prediction == null ? "—" :
       `${row._home_cover_prediction}${row._home_spread_source === "TeamRankings" ? "†" : ""}`;
+    const line = Number.isFinite(row._prediction_home_spread)
+      ? ` (${Number(row._prediction_home_spread)})` : "";
+    const prediction = `${pick}${line}`;
     const edge = row._home_cover_edge;
     const coverEdge = Number.isFinite(edge)
       ? `${edge > 0 ? "+" : ""}${edge.toFixed(1)}` : null;
