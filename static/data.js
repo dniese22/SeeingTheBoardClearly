@@ -82,22 +82,37 @@ async function fetchPredictionHistory(league, season) {
   return data.games;
 }
 
-function predictGameTotal(awayFor, awayAgainst, homeFor, homeAgainst, total) {
-  const values = [awayFor, awayAgainst, homeFor, homeAgainst, total]
+function calculateProjectedScores(awayFor, awayAgainst, homeFor, homeAgainst) {
+  const values = [awayFor, awayAgainst, homeFor, homeAgainst]
     .map((value) => calculateAverageDifference(value, 0));
   if (values.some((value) => value === null)) return null;
-  const projected = (values[0] + values[1] + values[2] + values[3]) / 2;
-  if (!Number.isFinite(projected)) return null;
-  return projected > values[4] ? "OVER" : "UNDER";
+  const away = (values[0] + values[3]) / 2;
+  const home = (values[2] + values[1]) / 2;
+  const total = away + home;
+  const homeMargin = home - away;
+  if (![away, home, total, homeMargin].every(Number.isFinite)) return null;
+  return { away, home, total, homeMargin };
 }
 
-function predictHomeCover(homeMargin, homeFor, awayFor, homeSpread) {
-  const values = [homeMargin, homeFor, awayFor, homeSpread]
+function calculateHomeCoverEdge(homeMargin, homeSpread) {
+  const margin = calculateAverageDifference(homeMargin, 0);
+  const spread = calculateAverageDifference(homeSpread, 0);
+  if (margin === null || spread === null) return null;
+  const edge = margin + spread;
+  return Number.isFinite(edge) ? edge : null;
+}
+
+function predictGameTotal(projectedTotal, total) {
+  const values = [projectedTotal, total]
     .map((value) => calculateAverageDifference(value, 0));
   if (values.some((value) => value === null)) return null;
-  const threshold = -values[3];
-  return values[0] > threshold && values[1] - values[2] > threshold
-    ? "COVER" : "NOT COVER";
+  return values[0] > values[1] ? "OVER" : "UNDER";
+}
+
+function predictHomeCover(homeCoverEdge) {
+  const edge = calculateAverageDifference(homeCoverEdge, 0);
+  if (edge === null) return null;
+  return edge > 0 ? "COVER" : "NOT COVER";
 }
 
 function calculatePredictionBets(games, league, lastN, kind = "total") {
@@ -128,11 +143,14 @@ function calculatePredictionBets(games, league, lastN, kind = "total") {
       return { pointsFor, pointsAgainst };
     });
     if (stats.some((stat) => stat === null)) continue;
+    const projectedScores = calculateProjectedScores(
+      stats[0].pointsFor, stats[0].pointsAgainst,
+      stats[1].pointsFor, stats[1].pointsAgainst
+    );
+    if (projectedScores === null) continue;
     const prediction = kind === "total"
-      ? predictGameTotal(stats[0].pointsFor, stats[0].pointsAgainst,
-          stats[1].pointsFor, stats[1].pointsAgainst, game.total)
-      : predictHomeCover(stats[1].pointsFor - stats[1].pointsAgainst,
-          stats[1].pointsFor, stats[0].pointsFor, game.home_spread);
+      ? predictGameTotal(projectedScores.total, game.total)
+      : predictHomeCover(calculateHomeCoverEdge(projectedScores.homeMargin, game.home_spread));
     if (prediction === null) continue;
     const difference = kind === "total" ? game.home_score + game.away_score - game.total
       : game.home_score - game.away_score + game.home_spread;
@@ -658,6 +676,11 @@ function buildFuturesMetrics(
     const totalLine = hasMarketTotal ? bettingLine.total_line : fallbackLines.total;
     const homeSpread = hasMarketSpread
       ? bettingLine.home_spread_close_line : fallbackLines.homeSpread;
+    const projectedScores = calculateProjectedScores(
+      awayStats?.avg_points_for, awayStats?.avg_points_against,
+      homeStats?.avg_points_for, homeStats?.avg_points_against
+    );
+    const homeCoverEdge = calculateHomeCoverEdge(projectedScores?.homeMargin, homeSpread);
     const cfbTotals = game.event_id ? cfbTeamTotals.get(String(game.event_id)) : null;
     const awayTeamTotal = formatBettingLine(
       currentLeague === "MBB" ? game.away_team_total :
@@ -686,15 +709,10 @@ function buildFuturesMetrics(
         homeStats?.avg_points_for,
         bettingLine?.total_line
       ),
-      _total_prediction: predictGameTotal(
-        awayStats?.avg_points_for, awayStats?.avg_points_against,
-        homeStats?.avg_points_for, homeStats?.avg_points_against,
-        totalLine
-      ),
-      _home_cover_prediction: predictHomeCover(
-        homeStats?.point_diff, homeStats?.avg_points_for,
-        awayStats?.avg_points_for, homeSpread
-      ),
+      _projected_total: projectedScores?.total ?? null,
+      _home_cover_edge: homeCoverEdge,
+      _total_prediction: predictGameTotal(projectedScores?.total, totalLine),
+      _home_cover_prediction: predictHomeCover(homeCoverEdge),
       _total_line_source: hasMarketTotal
         ? "market" : fallbackLines.total != null ? "TeamRankings" : null,
       _home_spread_source: hasMarketSpread

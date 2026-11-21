@@ -204,8 +204,8 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
-    case "will_go_over": return "OVER if (both teams' avg scored + avg allowed) / 2 > line; otherwise UNDER. † means the line estimate uses current scoring averages adjusted by prior-season TeamRankings trends. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
-    case "will_home_cover": return "COVER if home avg scoring margin and (home avg scored - away avg scored) both exceed -home spread; otherwise NOT COVER. † means the spread estimate uses prior-season TeamRankings trends. If Followed: league-wide home/away spread picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_go_over": return "Projected total = expected home points + expected away points; each expected score averages that team's points scored and its opponent's points allowed. OVER if above the game total, otherwise UNDER. The projected total appears below the pick. † marks an estimated line. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
+    case "will_home_cover": return "Expected home and away points each average that team's points scored and its opponent's points allowed. Cover edge = projected home margin + home spread. It is measured in points: a positive edge favors the home team covering; a negative edge favors them not covering. For example, a projected home win by 6 with a home spread of -4 gives an edge of +2.0, a projected cover by 2 points. COVER if positive; otherwise NOT COVER. The edge appears below the pick. † marks an estimated spread. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
       return history
         ? (record ? "Wins - losses" : "Wins / games")
@@ -293,12 +293,19 @@ function getDisplayValue(row, column) {
     return `${matchup}\n${formatFuturesStart(row)}`;
   }
   if (column.type === "over-prediction") {
-    return row._total_prediction == null ? "—" :
+    const prediction = row._total_prediction == null ? "—" :
       `${row._total_prediction}${row._total_line_source === "TeamRankings" ? "†" : ""}`;
+    const projectedTotal = Number.isFinite(row._projected_total)
+      ? row._projected_total.toFixed(1) : null;
+    return projectedTotal === null ? prediction : `${prediction}\nTotal: ${projectedTotal}`;
   }
   if (column.type === "cover-prediction") {
-    return row._home_cover_prediction == null ? "—" :
+    const prediction = row._home_cover_prediction == null ? "—" :
       `${row._home_cover_prediction}${row._home_spread_source === "TeamRankings" ? "†" : ""}`;
+    const edge = row._home_cover_edge;
+    const coverEdge = Number.isFinite(edge)
+      ? `${edge > 0 ? "+" : ""}${edge.toFixed(1)}` : null;
+    return coverEdge === null ? prediction : `${prediction}\nEdge: ${coverEdge}`;
   }
   if (column.type === "team-score-totals") {
     return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
@@ -680,10 +687,29 @@ function futuresSortValue(row, key) {
 function sortFuturesRows(rows) {
   return [...rows].sort((a, b) => {
     if (predictionSortDirection !== null) {
-      const priority = predictionSortDirection === "over" ? "OVER" : "UNDER";
+      const totalSort = predictionSortDirection === "over" || predictionSortDirection === "under";
+      const priority = predictionSortDirection === "over" ? "OVER"
+        : predictionSortDirection === "under" ? "UNDER"
+        : predictionSortDirection === "cover" ? "COVER" : "NOT COVER";
+      const predictionKey = totalSort ? "_total_prediction" : "_home_cover_prediction";
+      const valueKey = totalSort ? "_projected_total" : "_home_cover_edge";
+      const firstPrediction = a[predictionKey];
+      const secondPrediction = b[predictionKey];
       const rank = (value) => value === priority ? 0
-        : value === (priority === "OVER" ? "UNDER" : "OVER") ? 1 : 2;
-      return rank(a._total_prediction) - rank(b._total_prediction) || compareFuturesSchedule(a, b);
+        : value === (priority === "OVER" ? "UNDER"
+          : priority === "UNDER" ? "OVER"
+          : priority === "COVER" ? "NOT COVER" : "COVER") ? 1 : 2;
+      const rankDifference = rank(firstPrediction) - rank(secondPrediction);
+      if (rankDifference !== 0) return rankDifference;
+      const first = historySortNumber(a[valueKey]);
+      const second = historySortNumber(b[valueKey]);
+      if (first === null && second !== null) return 1;
+      if (second === null && first !== null) return -1;
+      if (first !== null && second !== null && first !== second) {
+        const descending = firstPrediction === "OVER" || firstPrediction === "COVER";
+        return descending ? second - first : first - second;
+      }
+      return compareFuturesSchedule(a, b);
     }
     if (futuresSortDirection === null) return compareFuturesSchedule(a, b);
     const first = futuresSortValue(a, futuresSortKey);
@@ -711,11 +737,19 @@ function selectFuturesSort(key = "scored_average_comparison") {
 }
 
 function selectPredictionSort() {
-  predictionSortDirection = predictionSortDirection === "over" ? "under" : "over";
+  selectPredictionColumnSort("will_go_over");
+}
+
+function selectPredictionColumnSort(key) {
+  if (key === "will_home_cover") {
+    predictionSortDirection = predictionSortDirection === "cover" ? "not-cover" : "cover";
+  } else {
+    predictionSortDirection = predictionSortDirection === "over" ? "under" : "over";
+  }
   futuresSortDirection = null;
   futuresSortKey = null;
   renderTable();
-  headerRow.querySelector('th[data-column-key="will_go_over"] button')?.focus();
+  headerRow.querySelector(`th[data-column-key="${key}"] button`)?.focus();
 }
 
 function selectMatchupSort() {
@@ -789,7 +823,8 @@ function renderTable() {
     const historyView = currentView === "percentages";
     const futuresSortable = currentView === "futures" && futuresSortKeys.has(column.key);
     const matchupSortable = currentView !== "percentages" && column.key === "matchup";
-    const predictionSortable = currentView === "predictions" && column.key === "will_go_over";
+    const predictionSortable = currentView === "predictions" &&
+      (column.key === "will_go_over" || column.key === "will_home_cover");
     if ((historyView && historySortKeys.has(column.key)) ||
         futuresSortable || matchupSortable || predictionSortable) {
       const button = document.createElement("button");
@@ -797,12 +832,17 @@ function renderTable() {
       button.className = "history-sort-button";
       button.appendChild(content);
       const active = matchupSortable ? futuresSortDirection === null && predictionSortDirection === null
-        : predictionSortable ? predictionSortDirection !== null
+        : predictionSortable ? (column.key === "will_go_over"
+          ? predictionSortDirection === "over" || predictionSortDirection === "under"
+          : predictionSortDirection === "cover" || predictionSortDirection === "not-cover")
         : futuresSortable ? futuresSortKey === column.key && futuresSortDirection !== null : historySort.key === column.key;
       const direction = matchupSortable ? "ascending" : predictionSortable ? null
         : futuresSortable ? futuresSortDirection : historySort.direction;
+      const predictionSortDetail = column.key === "will_go_over"
+        ? `Will It Go Over, ${predictionSortDirection === "over" ? "UNDER: low to high" : "OVER: high to low"}`
+        : `Will Home Team Cover, ${predictionSortDirection === "cover" ? "NOT COVER: low to high" : "COVER: high to low"}`;
       const detail = matchupSortable ? "Matchup, earliest first, then alphabetical"
-        : predictionSortable ? `Will It Go Over, ${predictionSortDirection === "over" ? "UNDER" : "OVER"} first`
+        : predictionSortable ? predictionSortDetail
         : futuresSortable
         ? `${column.label}, ${active && direction === "descending" ? "ascending" : "descending"}`
         : column.key === "scoring_rank_off_def"
@@ -814,7 +854,7 @@ function renderTable() {
       button.title = `Sort by ${detail}`;
       button.addEventListener("click", () => {
         if (matchupSortable) selectMatchupSort();
-        else if (predictionSortable) selectPredictionSort();
+        else if (predictionSortable) selectPredictionColumnSort(column.key);
         else if (futuresSortable) selectFuturesSort(column.key);
         else selectHistorySort(column.key);
       });
@@ -825,7 +865,10 @@ function renderTable() {
         indicator.className = "history-sort-indicator";
         indicator.setAttribute("aria-hidden", "true");
         indicator.textContent = predictionSortable
-          ? (predictionSortDirection === "over" ? " OVER first" : " UNDER first")
+          ? (predictionSortDirection === "over" ? " OVER: high to low"
+            : predictionSortDirection === "under" ? " UNDER: low to high"
+            : predictionSortDirection === "cover" ? " COVER: high to low"
+            : " NOT COVER: low to high")
           : column.key === "scoring_rank_off_def"
           ? (historySort.rank === "offense" ? " Off" : " Def")
           : direction === "ascending" ? " ↑" : " ↓";

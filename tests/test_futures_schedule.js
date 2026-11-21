@@ -53,19 +53,37 @@ assert.equal(context.formatFuturesStart({_commence_time: "2026-01-01T04:30:00Z"}
 
 for (const league of ["NFL", "CFB", "MBB"]) {
   const rows = [
-    {...context.makeRow(league, "Zulu", "Home", "2026-11-15T20:00:00Z"), _total_prediction: "OVER"},
-    {...context.makeRow(league, "Charlie", "Home", null), _total_prediction: "UNDER"},
-    {...context.makeRow(league, "Beta", "Home", "2026-11-15T18:00:00Z"), _total_prediction: "UNDER"},
-    {...context.makeRow(league, "Alpha", "Home", "2026-11-15T18:00:00Z"), _total_prediction: "OVER"},
-    {...context.makeRow(league, "Delta", "Home", "2026-11-15T17:00:00Z"), _total_prediction: null},
+    {...context.makeRow(league, "Zulu", "Home", "2026-11-15T20:00:00Z"),
+      _total_prediction: "OVER", _projected_total: 160},
+    {...context.makeRow(league, "Charlie", "Home", null),
+      _total_prediction: "UNDER", _projected_total: 130},
+    {...context.makeRow(league, "Beta", "Home", "2026-11-15T18:00:00Z"),
+      _total_prediction: "UNDER", _projected_total: 140},
+    {...context.makeRow(league, "Alpha", "Home", "2026-11-15T18:00:00Z"),
+      _total_prediction: "OVER", _projected_total: 150},
+    {...context.makeRow(league, "Delta", "Home", "2026-11-15T17:00:00Z"),
+      _total_prediction: null, _projected_total: null},
   ];
   context.selectMatchupSort();
   context.selectPredictionSort();
   assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
-    ["Alpha", "Zulu", "Beta", "Charlie", "Delta"]);
+    ["Zulu", "Alpha", "Beta", "Charlie", "Delta"]);
   context.selectPredictionSort();
   assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
-    ["Beta", "Charlie", "Alpha", "Zulu", "Delta"]);
+    ["Charlie", "Beta", "Alpha", "Zulu", "Delta"]);
+  const coverRows = [
+    {...rows[0], _home_cover_prediction: "COVER", _home_cover_edge: 5},
+    {...rows[1], _home_cover_prediction: "NOT COVER", _home_cover_edge: -4},
+    {...rows[2], _home_cover_prediction: "NOT COVER", _home_cover_edge: -2},
+    {...rows[3], _home_cover_prediction: "COVER", _home_cover_edge: 2},
+    {...rows[4], _home_cover_prediction: null, _home_cover_edge: null},
+  ];
+  context.selectPredictionColumnSort("will_home_cover");
+  assert.deepEqual(Array.from(context.sortFuturesRows(coverRows), row => row.away_team),
+    ["Zulu", "Alpha", "Charlie", "Beta", "Delta"]);
+  context.selectPredictionColumnSort("will_home_cover");
+  assert.deepEqual(Array.from(context.sortFuturesRows(coverRows), row => row.away_team),
+    ["Charlie", "Beta", "Alpha", "Zulu", "Delta"]);
   context.selectMatchupSort();
   assert.deepEqual(Array.from(context.sortFuturesRows(rows), row => row.away_team),
     ["Delta", "Alpha", "Beta", "Zulu", "Charlie"]);

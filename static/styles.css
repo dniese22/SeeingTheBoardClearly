@@ -532,7 +532,8 @@ td.metric-cell.val-green {
   color: #fecaca;
 }
 
-#metricsTable td[data-column-key="will_go_over"] .cell-content {
+#metricsTable td[data-column-key="will_go_over"] .cell-content,
+#metricsTable td[data-column-key="will_home_cover"] .cell-content {
   display: block;
   overflow: visible;
   white-space: pre-line;

@@ -24,16 +24,16 @@ vm.runInContext(`
 
 for (const league of ["NFL", "CFB", "MBB"]) {
   for (const [awayFor, awayAgainst, homeFor, homeAgainst, total, expected] of [
-    [24, 21, 27, 23, 45.5, "OVER"],
-    [24, 21, 27, 23, 47.5, "UNDER"],
-    [24, 21, 27, 23, 48, "UNDER"],
-    [28, 10, 25, 10, 45, "UNDER"],
-    [0, 0, 0, 0, 0, "UNDER"],
+    [24, 21, 27, 23, 45.5, "OVER\nTotal: 47.5"],
+    [24, 21, 27, 23, 47.5, "UNDER\nTotal: 47.5"],
+    [24, 21, 27, 23, 48, "UNDER\nTotal: 47.5"],
+    [28, 10, 25, 10, 45, "UNDER\nTotal: 36.5"],
+    [0, 0, 0, 0, 0, "UNDER\nTotal: 0.0"],
     [null, 21, 27, 23, 45, "—"],
     [24, null, 27, 23, 45, "—"],
     [24, 21, null, 23, 45, "—"],
     [24, 21, 27, null, 45, "—"],
-    [24, 21, 27, 23, null, "—"],
+    [24, 21, 27, 23, null, "—\nTotal: 47.5"],
     [24, 21, 27, "", 45, "—"],
     [24, 21, 27, Infinity, 45, "—"],
   ]) {
@@ -49,31 +49,29 @@ assert.equal(context.getPredictionCellClass("NOT COVER"), "prediction-under");
 assert.equal(context.getPredictionCellClass("OVER†"), "prediction-over");
 assert.equal(context.getPredictionCellClass("COVER†"), "prediction-over");
 assert.equal(context.getPredictionCellClass("—"), "");
-for (const [margin, home, away, spread, expected] of [
-  [7, 27, 21, -3, "COVER"],
-  [3, 27, 21, -3, "NOT COVER"],
-  [7, 24, 21, -3, "NOT COVER"],
-  [-2, 20, 22, 3, "COVER"],
-  [-3, 20, 22, 3, "NOT COVER"],
-  [-2, 19, 22, 3, "NOT COVER"],
-  [0, 20, 20, 0, "NOT COVER"],
-  [1, 21, 20, 0, "COVER"],
-  [null, 27, 21, -3, null],
-  [7, null, 21, -3, null],
-  [7, 27, null, -3, null],
-  [7, 27, 21, null, null],
-  [7, 27, 21, "", null],
+for (const [margin, spread, expectedEdge, expectedPrediction] of [
+  [7, -3, 4, "COVER"],
+  [3, -3, 0, "NOT COVER"],
+  [7, -8, -1, "NOT COVER"],
+  [-2, 3, 1, "COVER"],
+  [-3, 3, 0, "NOT COVER"],
+  [null, 3, null, null],
+  [7, null, null, null],
+  [7, "", null, null],
 ]) {
-  assert.equal(context.predictHomeCover(margin, home, away, spread), expected);
+  const edge = context.calculateHomeCoverEdge(margin, spread);
+  assert.equal(edge, expectedEdge);
+  assert.equal(context.predictHomeCover(edge), expectedPrediction);
 }
 for (const league of ["NFL", "CFB", "MBB"]) {
   context.currentLeague = league;
   const game = {event_id: "1", away_team: "Away", home_team: "Home",
     away_team_id: 1, home_team_id: 2, home_spread: -3};
-  const stats = [{team: "Away", team_id: 1, avg_points_for: 21},
-    {team: "Home", team_id: 2, avg_points_for: 27, point_diff: 7}];
+  const stats = [{team: "Away", team_id: 1, avg_points_for: 21, avg_points_against: 24},
+    {team: "Home", team_id: 2, avg_points_for: 27, avg_points_against: 22}];
   const row = context.buildFuturesMetrics([game], stats, new Map([["1", {home_spread_close_line: "-3"}]]))[0];
-  assert.equal(context.getDisplayValue(row, {type: "cover-prediction"}), "COVER", league);
+  assert.equal(context.getDisplayValue(row, {type: "cover-prediction"}),
+    "COVER\nEdge: +1.0", league);
 }
 assert.equal(context.getDisplayValue({}, {type: "cover-prediction"}), "—");
 
@@ -118,8 +116,10 @@ const historicalPrediction = context.buildFuturesMetrics(
   ],
   new Map(), new Map(), new Map(), fallbackLines
 )[0];
-assert.equal(context.getDisplayValue(historicalPrediction, {type: "over-prediction"}), "OVER†");
-assert.equal(context.getDisplayValue(historicalPrediction, {type: "cover-prediction"}), "NOT COVER†");
+assert.equal(context.getDisplayValue(historicalPrediction, {type: "over-prediction"}),
+  "OVER†\nTotal: 48.5");
+assert.equal(context.getDisplayValue(historicalPrediction, {type: "cover-prediction"}),
+  "NOT COVER†\nEdge: -3.5");
 const actualLines = context.buildTeamRankingsPredictionFallbacks(
   historicalGames,
   historicalRanks,
@@ -206,7 +206,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
   const results = context.calculatePredictionBets(coverOutcomes, league, null, "cover");
   assert.deepEqual(Array.from(results, (bet) => `${bet.prediction}:${bet.outcome}`),
     ["COVER:wins", "COVER:losses", "COVER:pushes",
-      "NOT COVER:wins", "NOT COVER:losses", "NOT COVER:pushes"]);
+      "COVER:losses", "COVER:wins", "COVER:pushes"]);
   assert.deepEqual({...context.calculatePredictionRecord(coverOutcomes, league, null, "cover")},
     {wins: 2, losses: 2, pushes: 2});
 }
