@@ -1,39 +1,36 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401856870,Oklahoma State,Arizona State,DraftKings,2.5,-4,-2.5,+4,+2.5,59.5,-175,-135,+145,+114,ok
-401860925,San Diego State,Boise State,DraftKings,-20.5,+18.5,+20.5,-18.5,-20.5,60.5,+850,+850,-1450,-1450,ok
-401856872,Utah,TCU,DraftKings,9.5,-5.5,-9.5,+5.5,+9.5,46.5,-205,-340,+170,+270,ok
-401856759,Florida,Florida State,,,,,,,,,,,,no_lines_available
-401856762,Mississippi State,Ole Miss,DraftKings,-19.5,+14.5,+19.5,-14.5,-19.5,57.5,+490,+750,-675,-1200,ok
+401856759,Florida,Florida State,DraftKings,4.5,-4.5,-4.5,+4.5,+4.5,54.5,-218,-180,+180,+150,ok
+401856762,Mississippi State,Ole Miss,DraftKings,-20.5,+14.5,+20.5,-14.5,-20.5,57.5,+490,+800,-675,-1350,ok
 401858536,Nebraska,Iowa,DraftKings,-6.0,+6.5,+6,-6.5,-6,38.5,+190,OFF,-230,OFF,ok
 401856879,TCU,Texas Tech,,,,,,,,,,,,no_lines_available
 401862838,Temple,Memphis,,,,,,,,,,,,no_lines_available
 401856757,Auburn,Alabama,DraftKings,-14.0,+10,+14,-10,-14,50.5,+320,+440,-410,-600,ok
 401858311,Boston College,Miami,,,,,,,,,,,,no_lines_available
 401856876,Cincinnati,BYU,,,,,,,,,,,,no_lines_available
-401858312,Duke,Wake Forest,DraftKings,-13.5,+10.5,+13.5,-10.5,-13.5,55.5,+280,+400,-355,-535,ok
+401858312,Duke,Wake Forest,DraftKings,-13.5,+10.5,+13.5,-10.5,-13.5,55.5,+280,+410,-355,-550,ok
 401856760,Georgia Tech,Georgia,,,,,,,,,,,,no_lines_available
-401858537,Illinois,Northwestern,DraftKings,-4.5,-3.5,+4.5,+3.5,-4.5,47.5,-170,+145,+142,-175,ok
+401858537,Illinois,Northwestern,DraftKings,-4.0,-3.5,+4,+3.5,-4,47.5,-170,+142,+142,-170,ok
 401856877,Kansas,Oklahoma State,,,,,,,,,,,,no_lines_available
 401856878,Kansas State,Iowa State,,,,,,,,,,,,no_lines_available
 401856758,LSU,Arkansas,,,,,,,,,,,,no_lines_available
 401871063,Liberty,Missouri State,,,,,,,,,,,,no_lines_available
-401856761,Louisville,Kentucky,,,,,,,,,,,,no_lines_available
-401858540,Michigan,Ohio State,,,,,,,,,,,,no_lines_available
+401856761,Louisville,Kentucky,DraftKings,1.5,+1.5,-1.5,-1.5,+1.5,53.5,-102,-118,-118,-102,ok
+401858540,Michigan,Ohio State,DraftKings,-11.5,+14,+11.5,-14,-11.5,38.5,+400,+320,-535,-410,ok
 401858542,Michigan State,Rutgers,,,,,,,,,,,,no_lines_available
 401858544,Minnesota,Wisconsin,,,,,,,,,,,,no_lines_available
 401858313,NC State,North Carolina,DraftKings,,OFF,OFF,OFF,OFF,55.5,OFF,OFF,OFF,OFF,ok
-401858314,Notre Dame,Syracuse,,,,,,,,,,,,no_lines_available
-401856763,Oklahoma,Missouri,,,,,,,,,,,,no_lines_available
+401858314,Notre Dame,Syracuse,DraftKings,24.5,-21,-24.5,+21,+24.5,52.5,-1350,-2400,+800,+1200,ok
+401856763,Oklahoma,Missouri,DraftKings,-1.5,+1.5,+1.5,-1.5,-1.5,42.5,-102,-102,-118,-118,ok
 401858539,Penn State,Maryland,,,,,,,,,,,,no_lines_available
 401858538,Purdue,Indiana,,,,,,,,,,,,no_lines_available
 401858316,SMU,Stanford,,,,,,,,,,,,no_lines_available
-401856764,South Carolina,Clemson,,,,,,,,,,,,no_lines_available
-401856765,Tennessee,Vanderbilt,,,,,,,,,,,,no_lines_available
-401856756,Texas,Texas A&M,,,,,,,,,,,,no_lines_available
+401856764,South Carolina,Clemson,DraftKings,3.5,+3,-3.5,-3,+3.5,42.5,+130,-162,-155,+136,ok
+401856765,Tennessee,Vanderbilt,DraftKings,13.5,-3,-13.5,+3,+13.5,44.5,-155,-520,+130,+390,ok
+401856756,Texas,Texas A&M,DraftKings,9.5,-2.5,-9.5,+2.5,+9.5,39.5,-148,-395,+124,+310,ok
 401856875,UCF,Colorado,,,,,,,,,,,,no_lines_available
-401858543,USC,UCLA,,,,,,,,,,,,no_lines_available
-401858317,Virginia,Virginia Tech,,,,,,,,,,,,no_lines_available
-401858541,Washington,Oregon,,,,,,,,,,,,no_lines_available
+401858543,USC,UCLA,DraftKings,6.5,-11.5,-6.5,+11.5,+6.5,47.5,-425,-245,+330,+200,ok
+401858317,Virginia,Virginia Tech,DraftKings,-3.0,+1.5,+3,-1.5,-3,53.5,+105,+120,-125,-142,ok
+401858541,Washington,Oregon,DraftKings,-12.5,+15.5,+12.5,-15.5,-12.5,49.5,+455,+380,-625,-500,ok
 401856880,West Virginia,Utah,,,,,,,,,,,,no_lines_available
 401856873,Arizona State,Arizona,,,,,,,,,,,,no_lines_available
 401856874,Baylor,Houston,,,,,,,,,,,,no_lines_available
