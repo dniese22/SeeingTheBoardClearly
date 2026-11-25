@@ -250,7 +250,7 @@ MBB Team Stats wraps team names one word per line and sizes the Team column to
 the widest word. In MBB Matchup Stats, the matchup lists the away team above the
 home team; on phone-sized screens, names wrap one word per line and the
 Matchup column fits the widest word. Other Matchup Stats cells show only the last
-word of each team name; the full names remain in Matchup. The Risk Scale and Higher Than filter apply to Win, Over, and
+word of each team name; the full names remain in Matchup. The Record Percentage scale and Higher Than filter apply to Win, Over, and
 Cover ATS percentages in Team Stats and follows the same Matchup Stats filtering and
 coloring rules as NFL and CFB.
 
@@ -387,7 +387,7 @@ Team Stats also includes an Avg Points For/Against column after Cover ATS,
 displaying the two averages on separate lines as `For: points for` and
 `Against: points against`. These averages
 follow the Previous Games slider and the Overall/Home/Away selection, and are
-not included in Risk Scale coloring or the Higher Than filter.
+not included in Record Percentage coloring or the Higher Than filter.
 The final Team Stats column, Overall Record of Opponents, sums the
 full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
