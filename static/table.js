@@ -230,10 +230,10 @@ function getColumnExplanation(column) {
     case "scoring_rank_off_def": return "Rank: scored high; allowed low";
     case "ap_rank": return "AP poll rank";
     case "conference": return "Team conference";
-    case "opponents_record": return "Sum of opp W - L";
-    case "group_record": return currentLeague === "NFL"
-      ? "Team's W - L in games against teams in its division"
-      : "Team's W - L in games against teams in its conference";
+    case "opponents_record": return record ? "Sum of opp W - L" : "Opp wins / opp games";
+    case "group_record": return `${currentLeague === "NFL"
+      ? "Team's record against teams in its division"
+      : "Team's record against teams in its conference"}; ${record ? "W - L" : "wins / games"}`;
     case "implied_vs_average": return "Avg scored - team total";
     case "team_score_totals": return "Team line; * = (total - spread) / 2";
     case "combined_scored_vs_over": return "Away avg + home avg - total";
@@ -446,10 +446,10 @@ function getDisplayValue(row, column) {
     return `Off: ${offense ?? "—"}\nDef: ${defense ?? "—"}`;
   }
   if (column.key === "opponents_record") {
-    return formatRecord(row.opponent_wins, row.opponent_losses);
+    return formatRecordOrPct(row.opponent_wins, row.opponent_losses);
   }
   if (column.key === "group_record") {
-    return formatRecord(row.group_wins, row.group_losses);
+    return formatRecordOrPct(row.group_wins, row.group_losses);
   }
   const value = getMetricValue(row, column.key);
   if (
@@ -509,6 +509,13 @@ function formatMetricRecord(row, key) {
     row[`${prefix}${metric}_wins`],
     row[`${prefix}${metric}_losses`]
   );
+}
+
+function formatRecordOrPct(wins, losses) {
+  if (metricDisplayMode === "record") return formatRecord(wins, losses);
+  const w = historySortNumber(wins);
+  const l = historySortNumber(losses);
+  return w === null || l === null || w + l === 0 ? "—" : formatPct(w / (w + l));
 }
 
 function formatRecord(wins, losses) {
