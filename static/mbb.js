@@ -58,6 +58,9 @@ function mbbTeamMatchesFilter(row) {
   return row.conference === mbbTeamFilterValue;
 }
 
+// Average game length (2h) plus a half hour buffer.
+const MBB_VISIBLE_DURATION_MS = 2.5 * 60 * 60 * 1000;
+
 function nextMbbMatchups(schedule, teamRows, now = Date.now()) {
   const teams = new Set(teamRows.map((row) => String(row.team_id)));
   const nextTeams = new Set();
@@ -67,7 +70,7 @@ function nextMbbMatchups(schedule, teamRows, now = Date.now()) {
     String(a.game_id).localeCompare(String(b.game_id))
   );
   for (const game of games) {
-    if (Date.parse(game.commence_time) <= now) {
+    if (Date.parse(game.commence_time) + MBB_VISIBLE_DURATION_MS <= now) {
       continue;
     }
     const ids = [String(game.away_team_id), String(game.home_team_id)];

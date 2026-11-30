@@ -143,6 +143,13 @@
             >
               Predictions
             </button>
+            <button
+              id="resultsViewButton"
+              type="button"
+              aria-pressed="false"
+            >
+              Results
+            </button>
           </div>
         </div>
 
@@ -176,6 +183,11 @@
             <select id="teamSelect">
               <option value="">Loading teams...</option>
             </select>
+          </div>
+
+          <div id="resultsWeekControl" class="season-control" hidden>
+            <label for="resultsWeekFilter">Week:</label>
+            <select id="resultsWeekFilter"></select>
           </div>
 
           <div id="cfbTeamFilterControl" class="season-control" hidden>
@@ -241,6 +253,7 @@
   <script src="mbb.js"></script>
   <script src="nfl.js"></script>
   <script src="data.js"></script>
+  <script src="results.js"></script>
   <script src="table.js"></script>
   <script src="app.js"></script>
 </body>

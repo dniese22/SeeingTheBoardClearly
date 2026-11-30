@@ -9,6 +9,7 @@ from pathlib import Path
 import polars as pl
 
 from data_logic import compute_team_metrics
+from game_windows import CFB_VISIBLE_DURATION
 from prediction_history import prediction_history
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -368,9 +369,7 @@ def _current_futures(
         if not game.get("home_team") or not game.get("away_team"):
             continue
         kickoff = _parse_game_time(game.get("gameday"))
-        if kickoff is None or kickoff <= now:
-            continue
-        if game.get("home_score") is not None or game.get("away_score") is not None:
+        if kickoff is None or kickoff + CFB_VISIBLE_DURATION <= now:
             continue
         home_info = metadata.get((season, str(game["home_team"])), {})
         away_info = metadata.get((season, str(game["away_team"])), {})
@@ -446,6 +445,27 @@ def _current_futures(
     }
 
 
+def _cfb_results_payload(schedules: pl.DataFrame, season: int, current_ap_ranks: dict) -> dict:
+    team_info = {
+        key: {"conference": info["conference"], "ap_rank": info.get("ap_rank")}
+        for key, info in _team_metadata(
+            schedules.filter(pl.col("season") == season), current_ap_ranks, season
+        ).items()
+    }
+    payload = prediction_history(
+        schedules, season, "CFB", results=True, team_info=team_info
+    )
+    # Same scope as the Matchup table's filters: Power 4 or AP Top 25 teams.
+    payload["games"] = [
+        game for game in payload["games"]
+        if any(
+            game[f"{side}_conference"] in POWER_FOUR or game[f"{side}_ap_rank"] is not None
+            for side in ("home", "away")
+        )
+    ]
+    return payload
+
+
 def export_cfb_data(
     futures_only: bool = False,
     prediction_scoring_only: bool = False,
@@ -471,6 +491,10 @@ def export_cfb_data(
             OUTPUT_DIR / "futures.json",
             _current_futures(schedules, current_ap_ranks),
         )
+        _write_json(
+            OUTPUT_DIR / "matchup-results.json",
+            _cfb_results_payload(schedules, current_season, current_ap_ranks),
+        )
         return
 
     schedules = _load_schedules(
@@ -481,6 +505,10 @@ def export_cfb_data(
         _prediction_scoring_payload(schedules, current_season),
     )
     _write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(schedules, current_season, "CFB"))
+    _write_json(
+        OUTPUT_DIR / "matchup-results.json",
+        _cfb_results_payload(schedules, current_season, current_ap_ranks),
+    )
     metadata = _team_metadata(schedules, current_ap_ranks, current_season)
     eligible = _eligible_team_keys(metadata)
     measured, _ = compute_team_metrics(schedules)

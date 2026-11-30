@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import polars as pl
+from game_windows import CBB_VISIBLE_DURATION
 from prediction_history import prediction_history
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -394,7 +395,7 @@ def _upcoming_schedule(
         except (ValueError, TypeError):
             logger.warning("Skipping MBB game %s with invalid start time.", game_id)
             continue
-        if start <= now:
+        if start + CBB_VISIBLE_DURATION <= now:
             continue
         home = row.get("home_display_name")
         away = row.get("away_display_name")
@@ -420,6 +421,21 @@ def _upcoming_schedule(
         "generated_at": now.isoformat(),
         "games": sorted(games.values(), key=lambda game: (game["commence_time"], game["game_id"])),
     }
+
+
+def export_mbb_results(
+    schedules: pl.DataFrame,
+    team_metadata: dict[int, dict],
+    ap_ranks: dict[int, int],
+    odds: dict,
+) -> None:
+    team_info = {
+        team_id: {"conference": info["conference"], "ap_rank": ap_ranks.get(team_id)}
+        for team_id, info in team_metadata.items()
+    }
+    _write_json(OUTPUT_DIR / "matchup-results.json", prediction_history(
+        schedules, DAYTON_SCHEDULE_SEASON, "MBB", odds, results=True, team_info=team_info
+    ))
 
 
 def export_mbb_schedule(
@@ -453,6 +469,7 @@ def export_mbb_data(
     _write_json(OUTPUT_DIR / "prediction-history.json", prediction_history(
         schedules, DAYTON_SCHEDULE_SEASON, "MBB", cached_odds
     ))
+    export_mbb_results(schedules, team_metadata, ap_ranks, cached_odds)
     seasons = sorted(team_ids_by_season)
     if seasons[0] != MIN_SEASON:
         raise RuntimeError(
@@ -511,7 +528,10 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     if args.schedule_only:
-        export_mbb_schedule()
+        schedules = _load_schedules()
+        team_metadata = _load_team_metadata()
+        export_mbb_schedule(schedules, team_metadata)
+        export_mbb_results(schedules, team_metadata, _current_ap_ranks(), _read_odds_cache())
     else:
         export_mbb_data()
 

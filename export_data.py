@@ -64,6 +64,10 @@ def main(futures_only: bool = False) -> None:
     schedules = load_schedules()
     futures = get_next_week_games(schedules)
     write_json(OUTPUT_DIR / "futures.json", futures)
+    write_json(
+        OUTPUT_DIR / "matchup-results.json",
+        prediction_history(schedules, futures["season"], "NFL", results=True),
+    )
     print(
         f"futures.json: season={futures['season']}, "
         f"week={futures['week']}, games={len(futures['games'])}"

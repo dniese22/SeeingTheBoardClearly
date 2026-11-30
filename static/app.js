@@ -7,6 +7,9 @@ const tableTitle = document.getElementById("tableTitle");
 const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
 const predictionsViewButton = document.getElementById("predictionsViewButton");
+const resultsViewButton = document.getElementById("resultsViewButton");
+const resultsWeekControl = document.getElementById("resultsWeekControl");
+const resultsWeekFilter = document.getElementById("resultsWeekFilter");
 const teamLocationToggle = document.getElementById("teamLocationToggle");
 const valueModeToggle = document.getElementById("valueModeToggle");
 const overallLocationButton = document.getElementById("overallLocationButton");
@@ -66,6 +69,8 @@ let mbbTeamFilterValue = "ap_top_25";
 let latestTeamRows = [];
 let selectedTeam = "";
 let currentView = "percentages";
+let resultsGames = [];
+let resultsWeek = RESULTS_LATEST_WEEK;
 let teamLocation = "overall";
 let metricDisplayMode = "record";
 let highPercentageFilterEnabled = false;
@@ -277,6 +282,15 @@ function getMetricKeys(rows) {
 
 function getTableColumns() {
   const columns = [];
+
+  if (currentView === "results") {
+    return [
+      { key: "matchup", label: "Matchup", type: "matchup" },
+      { key: "result", label: "Result", type: "game-result" },
+      { key: "over_result", label: "Over", type: "over-result" },
+      { key: "cover_result", label: "Cover ATS", type: "cover-result" },
+    ];
+  }
 
   if (currentView === "predictions") {
     return [
@@ -513,10 +527,12 @@ function teamMatchesFilter(row) {
 }
 
 function updateViewUI() {
-  const matchupView = currentView === "futures" || currentView === "predictions";
+  const resultsView = currentView === "results";
+  const matchupView = currentView === "futures" || currentView === "predictions" || resultsView;
   const predictionsView = currentView === "predictions";
   const isMbb = currentLeague === "MBB";
-  tableTitle.textContent = predictionsView ? "Matchup Predictions"
+  tableTitle.textContent = resultsView ? "Matchup Results"
+    : predictionsView ? "Matchup Predictions"
     : matchupView ? "Matchup Stats" : "Team Stats";
   percentagesViewButton.setAttribute(
     "aria-pressed",
@@ -524,15 +540,17 @@ function updateViewUI() {
   );
   futuresViewButton.setAttribute("aria-pressed", String(currentView === "futures"));
   predictionsViewButton.setAttribute("aria-pressed", String(predictionsView));
-  gamesCard.hidden = false;
-  riskCard.hidden = predictionsView;
+  resultsViewButton.setAttribute("aria-pressed", String(resultsView));
+  gamesCard.hidden = resultsView;
+  riskCard.hidden = predictionsView || resultsView;
   metricControls.hidden = false;
-  valueModeToggle.hidden = predictionsView;
+  valueModeToggle.hidden = predictionsView || resultsView;
   columnVisibilityPanel.hidden = false;
   teamControl.hidden = matchupView;
   seasonControl.hidden = matchupView;
+  resultsWeekControl.hidden = !resultsView;
   bettingViewToggle.hidden = false;
-  highPercentageToggle.hidden = false;
+  highPercentageToggle.hidden = resultsView;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
   mbbTeamFilterControl.hidden = !isMbb;
   teamLocationToggle.hidden = matchupView;
@@ -614,6 +632,10 @@ async function loadCurrentView() {
   }
 
   try {
+    if (view === "results") {
+      await loadMatchupResults(version, view, league);
+      return;
+    }
     if (view !== "percentages") {
       statusEl.textContent = "Loading betting futures...";
       if (league === "MBB") {
@@ -863,6 +885,8 @@ function handleLeagueChange(league) {
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
   mbbTeamFilterValue = "ap_top_25";
+  resultsWeek = RESULTS_LATEST_WEEK;
+  resultsGames = [];
   if (league === "MBB") {
     currentView = "percentages";
     teamLocation = "overall";
@@ -957,6 +981,13 @@ futuresViewButton.addEventListener("click", () => {
 });
 predictionsViewButton.addEventListener("click", () => {
   handleViewChange("predictions");
+});
+resultsViewButton.addEventListener("click", () => {
+  handleViewChange("results");
+});
+resultsWeekFilter.addEventListener("change", () => {
+  resultsWeek = resultsWeekFilter.value;
+  applyResultsFilters();
 });
 overallLocationButton.addEventListener("click", () => {
   handleTeamLocationChange("overall");

@@ -204,6 +204,9 @@ function getColumnExplanation(column) {
     case "season": return "Season year";
     case "team_name": return "Team name";
     case "matchup": return "Away @ home; local start time";
+    case "result": return "Final score; ✓ marks the team with the higher score";
+    case "over_result": return "OVER, UNDER or PUSH versus the betting total (in parentheses); the combined score and its difference from the total are below";
+    case "cover_result": return "Team that covered the spread, with its spread in parentheses and the points it covered by below; PUSH if the spread landed exactly";
     case "will_go_over": return "Projected total = expected home points + expected away points; each expected score averages that team's points scored and its opponent's points allowed. OVER if above the game total, otherwise UNDER. The betting total appears in parentheses; the projected total appears below the pick. † marks an estimated line. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "will_home_cover": return "Expected home and away points each average that team's points scored and its opponent's points allowed. Cover edge = projected home margin + home spread. It is measured in points: a positive edge favors the home team covering; a negative edge favors them not covering. For example, a projected home win by 6 with a home spread of -4 gives an edge of +2.0, a projected cover by 2 points. COVER if positive; otherwise NOT COVER. The home spread appears in parentheses; the edge appears below the pick. † marks an estimated spread. If Followed: league-wide picks, W-L-P; missing inputs excluded. Prior games must start at least 24h earlier.";
     case "win_pct":
@@ -292,6 +295,9 @@ function getDisplayValue(row, column) {
     }
     return `${matchup}\n${formatFuturesStart(row)}`;
   }
+  if (column.type === "game-result") return formatResultsScore(row);
+  if (column.type === "over-result") return formatResultsOver(row);
+  if (column.type === "cover-result") return formatResultsCover(row);
   if (column.type === "over-prediction") {
     const pick = row._total_prediction == null ? "—" :
       `${row._total_prediction}${row._total_line_source === "TeamRankings" ? "†" : ""}`;
@@ -805,7 +811,7 @@ function renderTable() {
   );
   table.classList.toggle(
     "mbb-futures",
-    currentLeague === "MBB" && (currentView === "futures" || currentView === "predictions")
+    currentLeague === "MBB" && (currentView === "futures" || currentView === "predictions" || currentView === "results")
   );
   columns.forEach((column) => {
     const th = document.createElement("th");
@@ -828,7 +834,7 @@ function renderTable() {
     }
     const historyView = currentView === "percentages";
     const futuresSortable = currentView === "futures" && futuresSortKeys.has(column.key);
-    const matchupSortable = currentView !== "percentages" && column.key === "matchup";
+    const matchupSortable = currentView !== "percentages" && currentView !== "results" && column.key === "matchup";
     const predictionSortable = currentView === "predictions" &&
       (column.key === "will_go_over" || column.key === "will_home_cover");
     if ((historyView && historySortKeys.has(column.key)) ||
@@ -905,7 +911,8 @@ function renderTable() {
     footer.appendChild(logicButton);
     footerRow.appendChild(footer);
   });
-  const renderedMetrics = currentView === "futures" || currentView === "predictions"
+  const renderedMetrics = currentView === "results" ? sortResultsRows(metrics)
+    : currentView === "futures" || currentView === "predictions"
     ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
     columns.map((column) => getDisplayValue(row, column))
@@ -1003,8 +1010,9 @@ function renderTable() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = columns.length;
-    cell.textContent =
-      currentView === "futures" || currentView === "predictions"
+    cell.textContent = currentView === "results"
+      ? "No completed matchups found."
+      : currentView === "futures" || currentView === "predictions"
         ? "No upcoming matchups found."
         : historicalView
           ? `No historical statistics found for ${selectedTeam}.`
@@ -1033,7 +1041,8 @@ function renderTable() {
       const cell = createCell(
         value,
         percentageColumn ? "metric-cell" :
-          (column.type === "over-prediction" || column.type === "cover-prediction") ? getPredictionCellClass(value) : ""
+          (column.type === "over-prediction" || column.type === "cover-prediction" ||
+            column.type === "over-result") ? getPredictionCellClass(value) : ""
       );
       cell.dataset.columnKey = column.key;
       if (percentageColumn) {

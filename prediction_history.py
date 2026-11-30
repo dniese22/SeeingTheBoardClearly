@@ -4,7 +4,15 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
+from game_windows import CBB_VISIBLE_DURATION, CFB_VISIBLE_DURATION, NFL_VISIBLE_DURATION
+
 logger = logging.getLogger(__name__)
+
+GAME_OVER_AFTER = {
+    "NFL": NFL_VISIBLE_DURATION,
+    "CFB": CFB_VISIBLE_DURATION,
+    "MBB": CBB_VISIBLE_DURATION,
+}
 
 
 def _number(value):
@@ -29,8 +37,21 @@ def _timestamp(value):
     return parsed.astimezone(timezone.utc)
 
 
-def prediction_history(schedules, season, league, odds=None, now=None):
-    """Return one normalized entry per completed game with a known start time."""
+def _integer(value):
+    number = _number(value)
+    return int(number) if number is not None else None
+
+
+def prediction_history(schedules, season, league, odds=None, now=None, results=False, team_info=None):
+    """Return one normalized entry per completed game with a known start time.
+
+    With ``results=True`` the entries are for the Matchup Results table: games are
+    included as soon as they are over (start plus the league's visible duration),
+    and each entry carries its week, team names, conferences and AP ranks.
+    ``team_info`` maps a team key (MBB team id, or CFB (season, team)) to
+    ``{"conference": ..., "ap_rank": ...}``.
+    """
+    team_info = team_info or {}
     if league == "NFL":
         from data_logic import schedule_kickoff_utc
 
@@ -82,13 +103,30 @@ def prediction_history(schedules, season, league, odds=None, now=None):
         if not home or not away or not start:
             skipped += 1
             continue
-        if start > now - timedelta(days=1):
+        if results:
+            if start + GAME_OVER_AFTER[league] > now:
+                continue
+        elif start > now - timedelta(days=1):
             continue
-        games.append({
+        game = {
             "home": str(home), "away": str(away), "start": start.isoformat(),
             "home_score": home_score, "away_score": away_score,
             "total": total, "home_spread": home_spread, "stats_eligible": stats_eligible,
-        })
+        }
+        if results:
+            if league == "MBB":
+                home_key, away_key = _integer(home), _integer(away)
+                game["home_name"] = str(row.get("home_display_name") or home)
+                game["away_name"] = str(row.get("away_display_name") or away)
+                game["week"] = None
+            else:
+                home_key, away_key = (season, str(home)), (season, str(away))
+                game["week"] = _integer(row.get("week"))
+            for side, key in (("home", home_key), ("away", away_key)):
+                info = team_info.get(key, {})
+                game[f"{side}_conference"] = info.get("conference")
+                game[f"{side}_ap_rank"] = info.get("ap_rank")
+        games.append(game)
     games.sort(key=lambda game: game["start"])
     logger.info("Prediction history: %s games; skipped %s missing teams or start times.", len(games), skipped)
     return {"season": season, "league": league, "generated_at": now.isoformat(), "games": games}

@@ -5,6 +5,8 @@ from datetime import date, datetime, time as datetime_time, timedelta, timezone
 import nflreadpy as nfl
 import polars as pl
 
+from game_windows import NFL_VISIBLE_DURATION
+
 logger = logging.getLogger(__name__)
 
 MIN_DATA_SEASON = 2016
@@ -166,7 +168,7 @@ def get_next_unplayed_games(
                 game.get("home_team"),
             )
             continue
-        if kickoff <= now:
+        if kickoff + NFL_VISIBLE_DURATION <= now:
             continue
         game["kickoff_utc"] = kickoff
         candidates.append(game)
