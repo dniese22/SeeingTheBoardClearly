@@ -1105,7 +1105,7 @@ function applyPercentageFilter() {
     // If filtering is enabled, hide rows where no percentage
     // reaches the selected Higher Than threshold.
     row.hidden =
-      highPercentageFilterEnabled &&
+      highPercentageFilterEnabled && currentView !== "predictions" &&
       (cells.length > 0 || row.dataset.predictionRisk === "true") &&
       !hasQualifyingPercentage;
     riskItems.forEach((item) => {
@@ -1130,7 +1130,7 @@ function applyPercentageFilter() {
       }
 
       // Hide individual percentages below the threshold.
-      if (highPercentageFilterEnabled && value < higher) {
+      if (highPercentageFilterEnabled && currentView !== "predictions" && value < higher) {
         setContent("");
         return;
       }

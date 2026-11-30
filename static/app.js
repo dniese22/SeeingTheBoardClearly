@@ -554,7 +554,7 @@ function updateViewUI() {
   resultsWeekControl.hidden = !resultsView;
   resultsTeamControl.hidden = !resultsView;
   bettingViewToggle.hidden = false;
-  highPercentageToggle.hidden = resultsView;
+  highPercentageToggle.hidden = resultsView || predictionsView;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
   mbbTeamFilterControl.hidden = !isMbb;
   teamLocationToggle.hidden = matchupView;
