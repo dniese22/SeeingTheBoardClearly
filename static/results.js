@@ -1,5 +1,6 @@
 const RESULTS_LATEST_WEEK = "latest";
 const RESULTS_ALL_WEEKS = "all";
+const RESULTS_ALL_TEAMS = "all";
 
 async function fetchMatchupResults(league, season) {
   const data = await fetchJSON(`${leagueDataPath(league)}/matchup-results.json`, { cache: "no-store" });
@@ -52,13 +53,20 @@ function resultsGameMatchesTeamFilter(game, league) {
   return true;
 }
 
-function buildResultsRows(games, league, weekFilter) {
+function resultsTeamNames(game, league) {
+  return league === "MBB" ? [game.away_name, game.home_name] : [game.away, game.home];
+}
+
+function buildResultsRows(games, league, weekFilter, teamFilter = RESULTS_ALL_TEAMS) {
   const weeks = resultsWeekOptions(games, league);
   const selectedWeek = weekFilter === RESULTS_LATEST_WEEK ? weeks[0]?.key ?? null : weekFilter;
+  const byTeam = teamFilter !== RESULTS_ALL_TEAMS;
   return games
-    .filter((game) => resultsGameMatchesTeamFilter(game, league))
-    .filter((game) => selectedWeek === RESULTS_ALL_WEEKS || selectedWeek === null ||
-      resultsWeekInfo(game, league)?.key === selectedWeek)
+    .filter((game) => byTeam
+      ? resultsTeamNames(game, league).includes(teamFilter)
+      : resultsGameMatchesTeamFilter(game, league) &&
+        (selectedWeek === RESULTS_ALL_WEEKS || selectedWeek === null ||
+          resultsWeekInfo(game, league)?.key === selectedWeek))
     .map((game) => {
       const away = league === "MBB" ? game.away_name : game.away;
       const home = league === "MBB" ? game.home_name : game.home;
@@ -92,10 +100,10 @@ function formatResultsScore(row) {
   const awayName = formatFuturesTeamName(row.away_team);
   const homeName = formatFuturesTeamName(row.home_team);
   if (awayScore === homeScore) {
-    return `${awayName} ${awayScore}\n${homeName} ${homeScore}\nTIE`;
+    return `${awayName} ${awayScore} | ${homeName} ${homeScore} TIE`;
   }
   const awayWon = awayScore > homeScore;
-  return `${awayName} ${awayScore}${awayWon ? " ✓" : ""}\n${homeName} ${homeScore}${awayWon ? "" : " ✓"}`;
+  return `${awayName} ${awayScore}${awayWon ? " ✓" : ""} | ${homeName} ${homeScore}${awayWon ? "" : " ✓"}`;
 }
 
 function formatResultsOver(row) {
@@ -103,7 +111,7 @@ function formatResultsOver(row) {
   const total = row.away_score + row.home_score;
   const difference = total - row.total_line;
   const label = difference > 0 ? "OVER" : difference < 0 ? "UNDER" : "PUSH";
-  return `${label} (${row.total_line})\nTotal: ${total} ${formatAverageDifference(difference)}`;
+  return `${label} (${row.total_line}) ${formatAverageDifference(difference)}`;
 }
 
 function formatResultsCover(row) {
@@ -115,7 +123,7 @@ function formatResultsCover(row) {
   const homeCovered = margin > 0;
   const team = formatFuturesTeamName(homeCovered ? row.home_team : row.away_team);
   const spread = homeCovered ? row.home_spread : -row.home_spread;
-  return `${team} (${formatResultsSpread(spread)})\nCovered by ${Math.abs(margin)}`;
+  return `${team} (${formatResultsSpread(spread)}) [+${Math.abs(margin)}]`;
 }
 
 async function loadMatchupResults(version, view, league) {
@@ -142,10 +150,27 @@ function populateResultsWeekFilter() {
     resultsWeek = RESULTS_LATEST_WEEK;
   }
   resultsWeekFilter.value = resultsWeek;
+  populateResultsTeamFilter();
+}
+
+function populateResultsTeamFilter() {
+  const teams = [...new Set(resultsGames.flatMap((game) => resultsTeamNames(game, currentLeague)))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  resultsTeamFilter.replaceChildren();
+  [RESULTS_ALL_TEAMS, ...teams].forEach((team) => {
+    const option = document.createElement("option");
+    option.value = team;
+    option.textContent = team === RESULTS_ALL_TEAMS ? "All Teams" : team;
+    resultsTeamFilter.appendChild(option);
+  });
+  if (resultsTeam !== RESULTS_ALL_TEAMS && !teams.includes(resultsTeam)) {
+    resultsTeam = RESULTS_ALL_TEAMS;
+  }
+  resultsTeamFilter.value = resultsTeam;
 }
 
 function applyResultsFilters() {
-  metrics = buildResultsRows(resultsGames, currentLeague, resultsWeek);
+  metrics = buildResultsRows(resultsGames, currentLeague, resultsWeek, resultsTeam);
   renderTable();
   statusEl.textContent = metrics.length
     ? `Loaded ${metrics.length} completed matchup${metrics.length === 1 ? "" : "s"}.`

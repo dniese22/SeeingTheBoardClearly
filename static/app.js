@@ -10,6 +10,8 @@ const predictionsViewButton = document.getElementById("predictionsViewButton");
 const resultsViewButton = document.getElementById("resultsViewButton");
 const resultsWeekControl = document.getElementById("resultsWeekControl");
 const resultsWeekFilter = document.getElementById("resultsWeekFilter");
+const resultsTeamControl = document.getElementById("resultsTeamControl");
+const resultsTeamFilter = document.getElementById("resultsTeamFilter");
 const teamLocationToggle = document.getElementById("teamLocationToggle");
 const valueModeToggle = document.getElementById("valueModeToggle");
 const overallLocationButton = document.getElementById("overallLocationButton");
@@ -71,6 +73,7 @@ let selectedTeam = "";
 let currentView = "percentages";
 let resultsGames = [];
 let resultsWeek = RESULTS_LATEST_WEEK;
+let resultsTeam = RESULTS_ALL_TEAMS;
 let teamLocation = "overall";
 let metricDisplayMode = "record";
 let highPercentageFilterEnabled = false;
@@ -549,6 +552,7 @@ function updateViewUI() {
   teamControl.hidden = matchupView;
   seasonControl.hidden = matchupView;
   resultsWeekControl.hidden = !resultsView;
+  resultsTeamControl.hidden = !resultsView;
   bettingViewToggle.hidden = false;
   highPercentageToggle.hidden = resultsView;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
@@ -886,6 +890,7 @@ function handleLeagueChange(league) {
   cfbTeamFilterValue = "ap_top_25";
   mbbTeamFilterValue = "ap_top_25";
   resultsWeek = RESULTS_LATEST_WEEK;
+  resultsTeam = RESULTS_ALL_TEAMS;
   resultsGames = [];
   if (league === "MBB") {
     currentView = "percentages";
@@ -987,6 +992,10 @@ resultsViewButton.addEventListener("click", () => {
 });
 resultsWeekFilter.addEventListener("change", () => {
   resultsWeek = resultsWeekFilter.value;
+  applyResultsFilters();
+});
+resultsTeamFilter.addEventListener("change", () => {
+  resultsTeam = resultsTeamFilter.value;
   applyResultsFilters();
 });
 overallLocationButton.addEventListener("click", () => {
