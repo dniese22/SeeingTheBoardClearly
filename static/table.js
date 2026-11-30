@@ -238,7 +238,6 @@ function getColumnExplanation(column) {
     case "team_score_totals": return "Team line; * = (total - spread) / 2";
     case "combined_scored_vs_over": return "Away avg + home avg - total";
     case "scored_average_comparison": return "Higher avg scored; difference";
-    case "avg_for_vs_opp_against": return "Avg scored - opp avg allowed";
     default: return "Source value";
   }
 }
@@ -346,13 +345,6 @@ function getDisplayValue(row, column) {
     )}${awayMarker}\n${formatFuturesTeamName(row.home_team)} ${formatAverageDifference(
       row.home_implied_vs_average
     )}${homeMarker}`;
-  }
-  if (column.type === "for-vs-opponent-against") {
-    return `${formatFuturesTeamName(row.away_team)}: ${formatAverageDifference(
-      row.away_for_vs_opponent_against
-    )}\n${formatFuturesTeamName(row.home_team)}: ${formatAverageDifference(
-      row.home_for_vs_opponent_against
-    )}`;
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];

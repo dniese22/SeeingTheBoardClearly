@@ -333,11 +333,6 @@ function getTableColumns() {
         label: "Avg Scored vs. Avg Scored",
         type: "scored-average-comparison",
       },
-      {
-        key: "avg_for_vs_opp_against",
-        label: "Avg Scored vs Opp Avg Allowed",
-        type: "for-vs-opponent-against",
-      },
     );
   } else {
     if (selectedTeam) {

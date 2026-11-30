@@ -13,7 +13,7 @@ for (const league of ["NFL", "CFB", "MBB"]) {
       context.currentView = view;
       const keys = view === "futures"
         ? ["matchup", "win_pct", "over_pct", "ats_pct", "implied_vs_average",
-          "team_score_totals", "combined_scored_vs_over", "scored_average_comparison", "avg_for_vs_opp_against"]
+          "team_score_totals", "combined_scored_vs_over", "scored_average_comparison"]
         : ["season", "team_name", "win_pct", "over_pct", "ats_pct",
           "avg_points_for_against", "scoring_rank_off_def", "opponents_record",
           ...(league === "NFL" ? [] : ["ap_rank", "conference"])];

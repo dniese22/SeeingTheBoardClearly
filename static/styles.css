@@ -480,16 +480,8 @@ h1 {
 }
 
 #metricsTable [data-column-key="implied_vs_average"] .cell-content,
-#metricsTable.cfb-futures [data-column-key="team_score_totals"] .cell-content,
-#metricsTable [data-column-key="avg_for_vs_opp_against"] .cell-content {
+#metricsTable.cfb-futures [data-column-key="team_score_totals"] .cell-content {
   white-space: pre-line;
-}
-
-#metricsTable td[data-column-key="avg_for_vs_opp_against"] .cell-content {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
 }
 
 #metricsTable td[data-column-key="matchup"] .cell-content {
