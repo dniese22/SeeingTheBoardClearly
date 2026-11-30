@@ -387,8 +387,13 @@ function getTableColumns() {
       label: "Overall Record of Opponents",
       type: "record",
     });
+    columns.push({ key: "group_record", label: groupRecordLabel(), type: "record" });
   }
   return columns;
+}
+
+function groupRecordLabel() {
+  return currentLeague === "NFL" ? "In Division Record" : "In Conference Record";
 }
 
 // ------------------------------

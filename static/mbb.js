@@ -21,6 +21,7 @@ function getMbbHistoryColumns() {
     { key: "ap_rank", label: "Current AP Rank", type: "metric" },
     { key: "conference", label: "Conference", type: "conference" },
     { key: "opponents_record", label: "Overall Record of Opponents", type: "record" },
+    { key: "group_record", label: groupRecordLabel(), type: "record" },
   ];
 }
 

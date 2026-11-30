@@ -231,6 +231,9 @@ function getColumnExplanation(column) {
     case "ap_rank": return "AP poll rank";
     case "conference": return "Team conference";
     case "opponents_record": return "Sum of opp W - L";
+    case "group_record": return currentLeague === "NFL"
+      ? "Team's W - L in games against teams in its division"
+      : "Team's W - L in games against teams in its conference";
     case "implied_vs_average": return "Avg scored - team total";
     case "team_score_totals": return "Team line; * = (total - spread) / 2";
     case "combined_scored_vs_over": return "Away avg + home avg - total";
@@ -453,6 +456,9 @@ function getDisplayValue(row, column) {
   if (column.key === "opponents_record") {
     return formatRecord(row.opponent_wins, row.opponent_losses);
   }
+  if (column.key === "group_record") {
+    return formatRecord(row.group_wins, row.group_losses);
+  }
   const value = getMetricValue(row, column.key);
   if (
     currentLeague === "MBB" &&
@@ -591,7 +597,7 @@ const futuresSortKeys = new Set([
 ]);
 const historySortKeys = new Set([
   "team_name", "win_pct", "over_pct", "ats_pct",
-  "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record",
+  "avg_points_for_against", "scoring_rank_off_def", "ap_rank", "opponents_record", "group_record",
   "under_pct", "point_diff", "ats_line_diff", "over_line_diff",
 ]);
 
@@ -637,6 +643,12 @@ function historySortValue(row) {
         historySort.rank === "offense" ? "scoring_off_rank" : "scoring_def_rank"));
     case "opponents_record":
       return historySortRatio(row.opponent_wins, row.opponent_losses);
+    case "group_record": {
+      const wins = historySortNumber(row.group_wins);
+      const losses = historySortNumber(row.group_losses);
+      return wins === null || losses === null || wins + losses === 0
+        ? null : wins / (wins + losses);
+    }
     default:
       return null;
   }
@@ -1041,8 +1053,8 @@ function renderTable() {
       const cell = createCell(
         value,
         percentageColumn ? "metric-cell" :
-          (column.type === "over-prediction" || column.type === "cover-prediction" ||
-            column.type === "over-result") ? getPredictionCellClass(value) : ""
+          (column.type === "over-prediction" || column.type === "cover-prediction")
+            ? getPredictionCellClass(value) : ""
       );
       cell.dataset.columnKey = column.key;
       if (percentageColumn) {

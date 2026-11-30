@@ -239,7 +239,19 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "result",
     ]
     order_columns = [column for column in ("week", "gameday") if column in schedules.columns]
-    games = schedules.select(required + order_columns).filter(
+    # A game is in-division (NFL) or in-conference (CFB) per whichever fields the schedule has.
+    if "div_game" in schedules.columns:
+        same_group = pl.col("div_game").cast(pl.Float64, strict=False) == 1
+    elif {"home_conference", "away_conference"} <= set(schedules.columns):
+        same_group = (
+            pl.col("home_conference").is_not_null()
+            & (pl.col("home_conference") == pl.col("away_conference"))
+        )
+    else:
+        same_group = pl.lit(False)
+    games = schedules.with_columns(same_group.fill_null(False).alias("same_group")).select(
+        required + order_columns + ["same_group"]
+    ).filter(
         pl.col("season").is_not_null()
         & pl.col("home_team").is_not_null()
         & pl.col("away_team").is_not_null()
@@ -261,6 +273,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         team=pl.col("home_team"),
         opponent=pl.col("away_team"),
         venue=pl.lit("home"),
+        same_group=pl.col("same_group"),
         win=pl.col("result_num") > 0,
         over_game=over_game,
         points_for=pl.col("home_score"),
@@ -279,6 +292,7 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         team=pl.col("away_team"),
         opponent=pl.col("home_team"),
         venue=pl.lit("away"),
+        same_group=pl.col("same_group"),
         win=pl.col("result_num") < 0,
         over_game=over_game,
         points_for=pl.col("away_score"),
@@ -343,6 +357,8 @@ def compute_team_metrics(schedules: pl.DataFrame, last_n: int | None = None):
         "ats_pct": metrics["ats"].mean(),
         "opponent_wins": pl.col("opponent_wins").sum(),
         "opponent_losses": pl.col("opponent_losses").sum(),
+        "group_wins": (pl.col("win") & pl.col("same_group")).sum(),
+        "group_losses": (~pl.col("win") & pl.col("same_group")).sum(),
         "pushes": metrics["ats"].is_null().sum(),
         "avg_points_for": pl.col("points_for").mean(),
         "avg_points_against": pl.col("points_against").mean(),

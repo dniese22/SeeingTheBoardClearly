@@ -209,6 +209,11 @@ def _payload(
             "home_spread": home_spread,
             "total_line": total_line,
         }
+        home_conference = (team_metadata or {}).get(home_id, {}).get("conference")
+        away_conference = (team_metadata or {}).get(away_id, {}).get("conference")
+        game_result["conference_game"] = bool(
+            home_conference and home_conference == away_conference
+        )
         if home_id in scoped_ids:
             games_by_team[(season, home_id)].append(
                 {**game_result, "team_side": "home", "opponent_id": away_id}
@@ -243,6 +248,13 @@ def _payload(
             metrics["opponent_losses"] = (
                 sum(record[1] for record in opponent_records) if opponent_records else None
             )
+            conference_games = [game for game in games if game["conference_game"]]
+            metrics["group_wins"] = sum(
+                game["home_score"] > game["away_score"] if game["team_side"] == "home"
+                else game["away_score"] > game["home_score"]
+                for game in conference_games
+            )
+            metrics["group_losses"] = len(conference_games) - metrics["group_wins"]
             for side in ("home", "away"):
                 side_metrics = _performance_metrics(
                     [game for game in games if game["team_side"] == side]
