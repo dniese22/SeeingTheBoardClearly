@@ -232,6 +232,11 @@ h1 {
   gap: 8px;
 }
 
+.table-heading {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 [hidden] {
   display: none !important;
 }
