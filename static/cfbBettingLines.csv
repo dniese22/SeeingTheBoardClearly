@@ -1,7 +1,7 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401869535,Jacksonville State,Liberty,DraftKings,-13.5,+12.5,+13.5,-12.5,-13.5,51.5,+370,+410,-485,-550,ok
+401869535,Jacksonville State,Liberty,DraftKings,-13.5,+12.5,+13.5,-12.5,-13.5,50.5,+370,+410,-485,-550,ok
 401869542,San Diego State,Boise State,DraftKings,-16.5,+15.5,+16.5,-15.5,-16.5,57.5,+525,+550,-750,-800,ok
-401869545,Texas,Georgia,DraftKings,-9.5,+9.5,+9.5,-9.5,-9.5,44.5,+245,+295,-305,-375,ok
-401869533,Texas Tech,Utah,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,61.5,+110,+120,-130,-142,ok
-401858318,Wake Forest,Miami,DraftKings,-3.5,+3,+3.5,-3,-3.5,57.5,+124,+140,-148,-166,ok
-401869534,Indiana,UCLA,DraftKings,14.0,-11.5,-14,+11.5,+14,38.5,-425,-625,+330,+455,ok
+401869545,Texas,Georgia,DraftKings,-9.5,+9.5,+9.5,-9.5,-9.5,44.5,+245,+285,-305,-360,ok
+401869533,Texas Tech,Utah,DraftKings,-2.5,+2.5,+2.5,-2.5,-2.5,61.5,+110,+124,-130,-148,ok
+401858318,Wake Forest,Miami,DraftKings,-3.5,+3,+3.5,-3,-3.5,56.5,+124,+140,-148,-166,ok
+401869534,Indiana,UCLA,DraftKings,-14.0,-11.5,+14,+11.5,-14,38.5,+330,+500,-425,-700,ok
