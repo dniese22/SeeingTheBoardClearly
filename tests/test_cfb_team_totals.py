@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import requests
 
+from betting_budget import BudgetExceeded
 from cfb_team_totals import _match_events, refresh_team_totals
 
 
@@ -67,8 +68,14 @@ class Session:
 
 class CfbTeamTotalsTests(unittest.TestCase):
     def setUp(self):
+        budget = patch("cfb_team_totals.check_odds_budget")
+        budget.start()
+        self.addCleanup(budget.stop)
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        archive = patch("betting_history.ARCHIVE_DIR", Path(self.directory.name) / "archive")
+        archive.start()
+        self.addCleanup(archive.stop)
         self.path = Path(self.directory.name) / "state.json"
         state_patch = patch("cfb_team_totals.STATE_PATH", self.path)
         state_patch.start()
@@ -80,6 +87,11 @@ class CfbTeamTotalsTests(unittest.TestCase):
     def test_budget_cache_and_new_day_priority(self):
         session = Session(self.events)
         first = refresh_team_totals(self.games, "secret", session, NOW)
+        history_file = next((Path(self.directory.name) / "archive" / "cfb" / "odds-api").glob("*.jsonl"))
+        records = [json.loads(line) for line in history_file.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[0]["market"], "team_totals")
+        self.assertEqual(records[0]["data"]["bookmakers"][0]["markets"][0]["outcomes"][0]["point"], 24.5)
         self.assertEqual(len(session.calls), 4)
         self.assertEqual(first["games"][0]["away_team_total"], 24.5)
         self.assertEqual(first["games"][0]["home_team_total"], 30.5)
@@ -139,6 +151,18 @@ class CfbTeamTotalsTests(unittest.TestCase):
         result = refresh_team_totals(self.games[:1], "secret", NoMarketSession(self.events), NOW)
         self.assertIsNone(result["games"][0]["away_team_total"])
         self.assertIsNone(result["games"][0]["home_team_total"])
+
+    def test_budget_limit_keeps_saved_totals_without_requesting_more(self):
+        state = {"date": NOW.date().isoformat(), "attempted": [], "games": {
+            "event1": {"away_team_total": 24.5, "home_team_total": 30.5}
+        }}
+        self.path.write_text(json.dumps(state), encoding="utf-8")
+        session = Session(self.events)
+        with patch("cfb_team_totals.check_odds_budget", side_effect=BudgetExceeded("budget")):
+            result = refresh_team_totals(self.games[:1], "secret", session, NOW)
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(result["games"][0]["away_team_total"], 24.5)
+        self.assertEqual(json.loads(self.path.read_text())["attempted"], [])
 
     def test_inconsistent_market_is_rejected(self):
         class BadMarketSession(Session):

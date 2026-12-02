@@ -61,9 +61,15 @@ def event(league="NCAAB"):
 
 class CollegeOddsTests(unittest.TestCase):
     def setUp(self):
+        allowance = patch.object(college, "sports_game_odds_allowance", return_value=100)
+        allowance.start()
+        self.addCleanup(allowance.stop)
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
+        archive = patch("betting_history.ARCHIVE_DIR", root / "archive")
+        archive.start()
+        self.addCleanup(archive.stop)
         self.state_path = root / "state.json"
         self.outputs = {"CFB": root / "cfb.json", "CBB": root / "cbb.json"}
         self.state_patch = patch.object(college, "STATE_PATH", self.state_path)
@@ -109,6 +115,14 @@ class CollegeOddsTests(unittest.TestCase):
             college._request(session, "key", self.state, "CBB", college.API_URL,
                              {"limit": 1}, events=True, persist=self.persist)
         self.assertEqual(session.calls, [])
+
+    def test_provider_allowance_limits_request_and_reservation(self):
+        session = Session([Response([event("NCAAF")])])
+        with patch.object(college, "sports_game_odds_allowance", return_value=2):
+            college._request(session, "key", self.state, "CFB", college.API_URL,
+                             {"limit": 10}, events=True, persist=self.persist)
+        self.assertEqual(session.calls[0][1]["limit"], 2)
+        self.assertEqual(self.snapshots[0]["sports"]["CFB"]["used"], 2)
 
     def test_invalid_or_excess_response_keeps_reservation(self):
         for response in (Response([{}, {}]), Response([])):
@@ -190,6 +204,9 @@ class CollegeOddsTests(unittest.TestCase):
         events = Session([Response([event()])])
         college._refresh_sport("CBB", events, "key", self.state, [game], NOW,
                                set(self.state["teams"].values()), self.persist)
+        history_file = next((Path(self.temp.name) / "archive" / "cbb" / "sportsgameodds").glob("*.jsonl"))
+        record = json.loads(history_file.read_text(encoding="utf-8"))
+        self.assertEqual(record["data"], [event()])
         self.assertEqual(json.loads(self.outputs["CBB"].read_text())["games"][0]["away_team_total"], 71.5)
         self.assertEqual(self.state["sports"]["CBB"]["used"], 26)
 

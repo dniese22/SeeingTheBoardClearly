@@ -7,6 +7,7 @@ from pathlib import Path
 import nflreadpy as nfl
 import polars as pl
 import requests
+from betting_history import archive_odds
 from data_logic import get_next_unplayed_games
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -123,6 +124,7 @@ def pull_nfl_betting_lines(now: datetime | None = None) -> pl.DataFrame:
             pickcenter = [pickcenter]
         if not isinstance(pickcenter, list):
             raise ValueError(f"ESPN returned invalid odds data for event {event_id}.")
+        archive_odds("NFL", "espn", "pickcenter", pickcenter, event_id=event_id)
         event_header = summary.get("header") or {}
         event_name = (
             event_header.get("name")

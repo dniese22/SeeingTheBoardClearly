@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sports_game_odds
+from betting_budget import BudgetExceeded
 
 
 NOW = datetime(2026, 8, 1, tzinfo=timezone.utc)
@@ -124,6 +126,17 @@ class FakeSession:
 
 
 class SportsGameOddsTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.archive_path = Path(directory.name)
+        archive = patch("betting_history.ARCHIVE_DIR", self.archive_path)
+        archive.start()
+        self.addCleanup(archive.stop)
+        allowance = patch("betting_budget.sports_game_odds_allowance", return_value=100)
+        allowance.start()
+        self.addCleanup(allowance.stop)
+
     def test_build_payload_exports_only_team_score_totals(self):
         with patch.object(sports_game_odds, "_fetch_events", return_value=[event()]):
             payload = sports_game_odds.build_payload("test-key", NOW)
@@ -167,6 +180,9 @@ class SportsGameOddsTests(unittest.TestCase):
         with patch.object(sports_game_odds.requests, "Session", return_value=session):
             events = sports_game_odds._fetch_events("test-key", NOW)
 
+        archive_file = next((self.archive_path / "nfl" / "sportsgameodds").glob("*.jsonl"))
+        records = [json.loads(line) for line in archive_file.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([record["data"] for record in records], [first_page["data"], second_page["data"]])
         self.assertEqual([item["eventID"] for item in events], ["game-1", "game-2"])
         self.assertEqual(len(session.requests), 2)
         params = session.requests[0][1]["params"]
@@ -188,6 +204,18 @@ class SportsGameOddsTests(unittest.TestCase):
         with patch.object(sports_game_odds.requests, "Session", return_value=session):
             with self.assertRaisesRegex(ValueError, "repeated a pagination cursor"):
                 sports_game_odds._fetch_events("test-key", NOW)
+
+    def test_budget_limit_stops_pagination_without_publishing_partial_data(self):
+        session = FakeSession([{"success": True, "data": [event()], "nextCursor": "next"}])
+        with patch.object(sports_game_odds.requests, "Session", return_value=session), \
+             patch("betting_budget.sports_game_odds_allowance",
+                   side_effect=[1, BudgetExceeded("budget")]):
+            with self.assertRaises(BudgetExceeded):
+                sports_game_odds._fetch_events("test-key", NOW)
+        self.assertEqual(session.requests[0][1]["params"]["limit"], 1)
+        self.assertEqual(len(session.requests), 1)
+        history_file = next((self.archive_path / "nfl" / "sportsgameodds").glob("*.jsonl"))
+        self.assertEqual(json.loads(history_file.read_text(encoding="utf-8"))["data"], [event()])
 
     def test_missing_draftkings_line_does_not_fall_back_to_consensus(self):
         test_event = event()

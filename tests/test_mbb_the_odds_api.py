@@ -8,6 +8,7 @@ from unittest.mock import patch
 import polars as pl
 import requests
 
+from betting_budget import BudgetExceeded
 from mbb_data import _payload, _team_scope
 from mbb_the_odds_api import _extract_team_totals, _request_odds, _update_team_totals, main, refresh_odds
 from test_mbb_odds import schedule_game
@@ -73,6 +74,9 @@ class Session:
 
 class TheOddsApiTests(unittest.TestCase):
     def setUp(self):
+        budget = patch("mbb_the_odds_api.check_odds_budget")
+        budget.start()
+        self.addCleanup(budget.stop)
         self.team_metadata = {
             150: {"name": "Duke Blue Devils", "conference": "ACC"},
             2168: {"name": "Dayton Flyers", "conference": "Atlantic 10"},
@@ -84,6 +88,9 @@ class TheOddsApiTests(unittest.TestCase):
         self.schedules = pl.DataFrame([self.game])
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        archive = patch("betting_history.ARCHIVE_DIR", Path(self.directory.name) / "archive")
+        archive.start()
+        self.addCleanup(archive.stop)
         self.cache_path = Path(self.directory.name) / "odds.json"
         self.state_path = Path(self.directory.name) / "team-total-state.json"
         patches = [
@@ -102,6 +109,11 @@ class TheOddsApiTests(unittest.TestCase):
 
     def test_upcoming_odds_capture_and_history_metrics(self):
         history, futures, session = self.refresh([event()])
+        history_file = next((Path(self.directory.name) / "archive" / "cbb" / "odds-api").glob("*.jsonl"))
+        records = [json.loads(line) for line in history_file.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([record["market"] for record in records], ["featured", "team_totals"])
+        self.assertEqual(records[0]["data"], [event()])
+        self.assertEqual(records[1]["event_id"], "oddsevent")
         self.assertNotIn("markets", session.calls[0][1])
         params = session.calls[1][1]
         self.assertEqual(params["markets"], "h2h,spreads,totals")
@@ -199,6 +211,26 @@ class TheOddsApiTests(unittest.TestCase):
         self.assertEqual(len(futures["games"]), 1)
         self.assertNotIn("eventIds", session.calls[0][1])
         self.assertEqual(session.calls[0][1]["markets"], "h2h,spreads,totals")
+
+    def test_featured_budget_limit_blocks_paid_request(self):
+        session = Session([event()])
+        with patch("mbb_the_odds_api.check_odds_budget", side_effect=BudgetExceeded("budget")):
+            with self.assertRaises(BudgetExceeded):
+                _request_odds(session, "key", now=NOW)
+        self.assertEqual(session.calls, [])
+
+    def test_team_total_budget_limit_keeps_cached_lines(self):
+        self.state_path.write_text(json.dumps({
+            "date": NOW.date().isoformat(), "attempted": [],
+            "games": {"oddsevent": {"home_team_total": 72.5, "away_team_total": 70.5}},
+        }), encoding="utf-8")
+        session = Session([event()])
+        lines = {}
+        with patch("mbb_the_odds_api.check_odds_budget", side_effect=BudgetExceeded("budget")):
+            _update_team_totals("key", session, NOW, [(event(), lines)])
+        self.assertEqual(session.calls, [])
+        self.assertEqual(lines["home_team_total"], 72.5)
+        self.assertEqual(json.loads(self.state_path.read_text())["attempted"], [])
 
     def test_cache_migration_and_partial_update_preserve_old_values(self):
         self.cache_path.write_text(json.dumps({

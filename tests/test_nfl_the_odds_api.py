@@ -61,6 +61,9 @@ class NflOddsTests(unittest.TestCase):
     def setUp(self):
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
+        archive = patch("betting_history.ARCHIVE_DIR", Path(self.directory.name) / "archive")
+        archive.start()
+        self.addCleanup(archive.stop)
         patcher = patch.object(nfl, "STATE_PATH", Path(self.directory.name) / "state.json")
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -80,6 +83,10 @@ class NflOddsTests(unittest.TestCase):
     def test_features_totals_and_same_day_reuse(self):
         session = Session()
         result = nfl.refresh("key", session, NOW, GAMES, NAMES)
+        history_file = next((Path(self.directory.name) / "archive" / "nfl" / "odds-api").glob("*.jsonl"))
+        records = [json.loads(line) for line in history_file.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([record["market"] for record in records], ["featured", "team_totals"])
+        self.assertEqual(records[0]["data"], [event()])
         row = result["teamTotals"][0]
         self.assertEqual((row["awayTeam"], row["homeTeam"]), ("BUF", "LA"))
         self.assertEqual((row["awayMoneyline"], row["homeMoneyline"]), ("-120", "+110"))

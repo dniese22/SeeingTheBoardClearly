@@ -8,6 +8,8 @@ from pathlib import Path
 
 import requests
 
+from betting_budget import BudgetExceeded, check_odds_budget
+from betting_history import archive_odds
 from mbb_data import _write_json
 from mbb_odds import _normalize_team_name, _number, _parse_datetime
 from mbb_the_odds_api import _extract_team_totals
@@ -126,9 +128,18 @@ def refresh_team_totals(
         pair[0]["id"],
     ))
     results = []
+    budget_exhausted = False
     for event, game in candidates:
         event_id = event["id"]
-        if event_id not in state["attempted"] and len(state["attempted"]) < DAILY_LIMIT:
+        if (not budget_exhausted and event_id not in state["attempted"]
+                and len(state["attempted"]) < DAILY_LIMIT):
+            try:
+                check_odds_budget(session, api_key, now, 1)
+            except BudgetExceeded as error:
+                logger.warning("%s Retaining saved CFB team totals.", error)
+                budget_exhausted = True
+        if (not budget_exhausted and event_id not in state["attempted"]
+                and len(state["attempted"]) < DAILY_LIMIT):
             state["attempted"].append(event_id)
             _write_json(STATE_PATH, state)
             payload = _request_json(
@@ -136,7 +147,10 @@ def refresh_team_totals(
                 f"{EVENTS_URL}/{event_id}/odds",
                 {"apiKey": api_key, "bookmakers": "draftkings", "markets": "team_totals", "oddsFormat": "american"},
             )
-            if not isinstance(payload, dict) or payload.get("id") != event_id:
+            if not isinstance(payload, dict):
+                raise ValueError("The Odds API returned an invalid CFB team-total event.")
+            archive_odds("CFB", "odds-api", "team_totals", payload, event_id=event_id)
+            if payload.get("id") != event_id:
                 raise ValueError("The Odds API returned an invalid CFB team-total event.")
             state["games"][event_id] = _extract_team_totals(
                 payload, event["home_team"], event["away_team"]

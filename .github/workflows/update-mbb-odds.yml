@@ -66,3 +66,14 @@ jobs:
           fi
           git diff --cached --quiet || git commit -m "Update men's basketball odds [automated]"
           git push
+
+      - name: Publish betting history
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -d betting-history ]; then
+            git add betting-history
+            git diff --cached --quiet -- betting-history || git commit --only -m "Archive betting lines [automated]" -- betting-history
+            git push
+          fi

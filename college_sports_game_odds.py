@@ -10,6 +10,8 @@ from pathlib import Path
 
 import requests
 
+from betting_budget import sports_game_odds_allowance
+from betting_history import archive_odds
 from cbb_odds_scope import dayton_only
 from cfb_team_totals import _team_matches
 from college_odds_probe import CONFERENCES, MBB_DATA, TEAM_URL
@@ -127,6 +129,9 @@ def _request(session, key, state, sport, url, params, *, events=False, discovery
     if discovery and (sport != "CBB" or events or
                       limit > CBB_DISCOVERY_MONTHLY_LIMIT - entry["discovery_used"]):
         raise ValueError("Request exceeds the CBB team discovery budget.")
+    now = datetime.fromisoformat(entry["day"]).replace(tzinfo=timezone.utc)
+    limit = min(limit, sports_game_odds_allowance(session, key, now))
+    params = {**params, "limit": limit}
     # Reserve the maximum before sending the request, so failed or interrupted runs
     # cannot retry against an unrecorded allowance.
     entry["used"] += limit
@@ -149,9 +154,11 @@ def _request(session, key, state, sport, url, params, *, events=False, discovery
         raise ValueError("SportsGameOdds returned an unsuccessful response.")
     data = payload.get("data")
     cursor = payload.get("nextCursor")
-    if (not isinstance(data, list) or len(data) > limit
-            or any(not isinstance(item, dict) for item in data)
-            or (cursor is not None and not isinstance(cursor, str))):
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+        raise ValueError("SportsGameOdds returned invalid or excessive objects.")
+    if events:
+        archive_odds(sport, "sportsgameodds", "events", data)
+    if len(data) > limit or (cursor is not None and not isinstance(cursor, str)):
         raise ValueError("SportsGameOdds returned invalid or excessive objects.")
     entry["used"] -= limit - max(1, len(data))
     if events:

@@ -9,6 +9,7 @@ from pathlib import Path
 import nflreadpy as nfl
 import requests
 
+from betting_history import archive_odds
 from mbb_data import _write_json
 from mbb_odds import _parse_datetime
 from mbb_the_odds_api import _extract_lines, _extract_team_totals
@@ -93,8 +94,10 @@ def refresh(api_key, session, now, games, team_names):
             "apiKey": api_key, "bookmakers": "draftkings",
             "markets": "h2h,spreads,totals", "oddsFormat": "american",
         })
-        if (not isinstance(metadata, list) or not isinstance(featured, list)
-                or any(not isinstance(event, dict) for event in (*metadata, *featured))):
+        if not isinstance(featured, list) or any(not isinstance(event, dict) for event in featured):
+            raise ValueError("The Odds API returned an invalid NFL events list.")
+        archive_odds("NFL", "odds-api", "featured", featured)
+        if not isinstance(metadata, list) or any(not isinstance(event, dict) for event in metadata):
             raise ValueError("The Odds API returned an invalid NFL events list.")
         event_index = {}
         for item in metadata:
@@ -157,7 +160,10 @@ def refresh(api_key, session, now, games, team_names):
                 "apiKey": api_key, "bookmakers": "draftkings",
                 "markets": "team_totals", "oddsFormat": "american",
             })
-            if not isinstance(payload, dict) or payload.get("id") != event_id:
+            if not isinstance(payload, dict):
+                raise ValueError("The Odds API returned an invalid NFL team-total event.")
+            archive_odds("NFL", "odds-api", "team_totals", payload, event_id=event_id)
+            if payload.get("id") != event_id:
                 raise ValueError("The Odds API returned an invalid NFL team-total event.")
             state["totals"][event_id] = _extract_team_totals(payload, event["home_team"], event["away_team"])
             state["pending"].remove(event_id)

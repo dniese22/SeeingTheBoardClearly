@@ -379,6 +379,54 @@ consume the same 2,500-object free-plan allowance and are not included in the
 college counters. The provider's billing reset may differ from the UTC
 calendar month. Check the SportsGameOdds account usage before relying on
 remaining credits.
+To check account-wide SportsGameOdds usage without entering the key locally,
+run **Check SportsGameOdds Usage** from the GitHub Actions tab after the
+workflow is on the default branch. It uses the existing Actions secret and
+prints only monthly object usage, limit and, if supplied, reset time. The
+request may consume one object and does not fetch betting lines.
+
+The scheduled NFL and college SportsGameOdds collectors and the CFB and CBB
+Odds API collectors check account usage before requesting paid data. They
+target at most 2,000 SportsGameOdds objects and 400 Odds API credits per
+provider billing period, paced across the UTC calendar month. The checks
+also leave at least 500 SportsGameOdds objects and 100 Odds API credits
+available when the provider reports those limits. Existing college event and
+discovery limits and team-total daily limits still apply. If usage cannot be
+checked, paid collection fails rather than proceeding without a limit.
+
+These are conservative account-wide guards, not guarantees about activity
+outside the scheduled collectors: another application or a standalone probe
+can spend credits concurrently. The legacy `mbb_odds.py` collector,
+`college_odds_probe.py` probe, and November-only `nfl_the_odds_api.py`
+collector do not use these guards. SportsGameOdds usage checks themselves may
+consume an object, including when a data request is blocked. Its billing
+period may differ from the UTC calendar used for pacing. The counters may
+therefore include external use, and blocked or repeated usage checks can push
+the account above the 2,000-object target. Budget exhaustion can pause updates;
+saved lines remain available when a refresh cannot complete.
+
+### Betting line history
+
+Scheduled collectors append the betting data they receive to the public
+`betting-history/<sport>/<provider>/<UTC-date>.jsonl` archive. Each line is a
+JSON record with a UTC `captured_at`, sport, source, market, optional provider
+event ID, and the original odds data. Each successful pull is recorded,
+including unchanged lines and events the site cannot match. ESPN records
+contain the event's `pickcenter`; Odds API and SportsGameOdds records contain
+the returned odds events. Files roll over to numbered parts before reaching
+90 MiB. Request headers, API keys, and query parameters are not stored.
+
+The archive covers scheduled ESPN NFL and CFB pulls, CBB ESPN closing-line
+backfills, and scheduled NFL, CFB and CBB Odds API and SportsGameOdds
+collectors. Standalone legacy collectors and probes are not archived. The
+archive does not fetch extra lines or spend additional credits.
+The site continues to use its existing current-data files; the archive can be
+downloaded or read from the repository for later analysis. It starts when
+these changes are published and does not reconstruct earlier pulls. Local
+pulls write locally and require a Git commit and push to persist on GitHub.
+Actions attempt to publish records even if a later refresh step fails, but
+cancelled jobs or failed pushes can prevent publication.
+
 JSON exporters
 stop with an error before writing any file larger than 90 MiB, below GitHub's
 100 MB per-file limit.

@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
+        id: checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.checkout_ref }}
@@ -47,3 +48,14 @@ jobs:
           git add nflBettingLines.csv pulled_data/nflBettingLines.csv static/nflBettingLines.csv static/data/futures.json static/data/matchup-results.json
           git diff --cached --quiet || git commit -m "Update NFL betting lines [automated]"
           git push
+
+      - name: Publish betting history
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -d betting-history ]; then
+            git add betting-history
+            git diff --cached --quiet -- betting-history || git commit --only -m "Archive betting lines [automated]" -- betting-history
+            git push
+          fi

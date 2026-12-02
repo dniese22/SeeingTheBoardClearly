@@ -7,6 +7,8 @@ from pathlib import Path
 
 import requests
 
+from betting_history import archive_odds
+
 ROOT_DIR = Path(__file__).resolve().parent
 FUTURES_PATH = ROOT_DIR / "static" / "data" / "cfb" / "futures.json"
 OUTPUT_PATH = ROOT_DIR / "static" / "cfbBettingLines.csv"
@@ -89,6 +91,7 @@ def pull_cfb_betting_lines() -> list[dict]:
             pickcenter = [pickcenter]
         if not isinstance(pickcenter, list):
             raise ValueError(f"ESPN returned invalid odds data for event {event_id}.")
+        archive_odds("CFB", "espn", "pickcenter", pickcenter, event_id=event_id)
 
         valid_bookmakers = [book for book in pickcenter if isinstance(book, dict)]
         if valid_bookmakers:

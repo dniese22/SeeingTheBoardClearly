@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from betting_budget import BudgetExceeded, check_odds_budget
+from betting_history import archive_odds
 from cbb_odds_scope import dayton_only, involves_dayton
 from mbb_data import (
     DAYTON_SCHEDULE_SEASON,
@@ -54,9 +56,11 @@ def _read_cache() -> dict:
     return payload
 
 
-def _request_odds(session: requests.Session, api_key: str, event_ids: list[str] | None = None) -> list[dict]:
+def _request_odds(session: requests.Session, api_key: str, event_ids: list[str] | None = None,
+                  now: datetime | None = None) -> list[dict]:
     if event_ids is not None and not event_ids:
         return []
+    check_odds_budget(session, api_key, now or datetime.now(timezone.utc), 3)
     params = {
         "apiKey": api_key,
         "bookmakers": BOOKMAKER,
@@ -84,6 +88,7 @@ def _request_odds(session: requests.Session, api_key: str, event_ids: list[str] 
         raise ValueError("The Odds API returned invalid JSON.") from None
     if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
         raise ValueError("The Odds API returned an invalid events list.")
+    archive_odds("CBB", "odds-api", "featured", events)
     if event_ids is not None and any(event.get("id") not in event_ids for event in events):
         raise ValueError("The Odds API returned an event outside the requested Dayton games.")
     logger.info(
@@ -253,9 +258,18 @@ def _update_team_totals(api_key: str, session: requests.Session, now: datetime, 
     active_ids = {event["id"] for event, _ in candidates}
     if not dayton_only(now):
         state["games"] = {key: value for key, value in state["games"].items() if key in active_ids}
+    budget_exhausted = False
     for event, lines in candidates:
         event_id = event["id"]
-        if event_id not in state["attempted"] and len(state["attempted"]) < TEAM_TOTAL_DAILY_LIMIT:
+        if (not budget_exhausted and event_id not in state["attempted"]
+                and len(state["attempted"]) < TEAM_TOTAL_DAILY_LIMIT):
+            try:
+                check_odds_budget(session, api_key, now, 1)
+            except BudgetExceeded as error:
+                logger.warning("%s Retaining saved MBB team totals.", error)
+                budget_exhausted = True
+        if (not budget_exhausted and event_id not in state["attempted"]
+                and len(state["attempted"]) < TEAM_TOTAL_DAILY_LIMIT):
             state["attempted"].append(event_id)
             _write_json(TEAM_TOTAL_STATE_PATH, state)
             try:
@@ -272,7 +286,10 @@ def _update_team_totals(api_key: str, session: requests.Session, now: datetime, 
                 payload = response.json()
             except ValueError:
                 raise ValueError("The Odds API team-total request returned invalid JSON.") from None
-            if not isinstance(payload, dict) or payload.get("id") != event_id:
+            if not isinstance(payload, dict):
+                raise ValueError("The Odds API returned an invalid team-total event.")
+            archive_odds("CBB", "odds-api", "team_totals", payload, event_id=event_id)
+            if payload.get("id") != event_id:
                 raise ValueError("The Odds API returned an invalid team-total event.")
             state["games"][event_id] = _extract_team_totals(payload, event["home_team"], event["away_team"])
             _write_json(TEAM_TOTAL_STATE_PATH, state)
@@ -314,7 +331,7 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
     unmatched = 0
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     selected = _dayton_event_ids(session, api_key, aliases, index, now) if dayton_only(now) else None
-    events = _request_odds(session, api_key, list(selected) if selected is not None else None)
+    events = _request_odds(session, api_key, list(selected) if selected is not None else None, now)
     if selected is not None:
         seen = set()
         for event in events:

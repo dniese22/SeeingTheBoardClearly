@@ -8,6 +8,8 @@ from pathlib import Path
 
 import requests
 
+from betting_history import archive_odds
+
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = ROOT_DIR / "static" / "nflTeamTotals.json"
 API_URL = "https://api.sportsgameodds.com/v2/events"
@@ -89,6 +91,8 @@ def _team_totals(event: dict) -> dict:
 
 
 def _fetch_events(api_key: str, now: datetime) -> list[dict]:
+    from betting_budget import sports_game_odds_allowance
+
     events = []
     cursor = None
     seen_cursors = set()
@@ -98,6 +102,7 @@ def _fetch_events(api_key: str, now: datetime) -> list[dict]:
     ).replace("+00:00", "Z")
     with requests.Session() as session:
         while True:
+            allowance = sports_game_odds_allowance(session, api_key, now)
             params = {
                 "leagueID": "NFL",
                 "oddsAvailable": "true",
@@ -105,7 +110,7 @@ def _fetch_events(api_key: str, now: datetime) -> list[dict]:
                 "bookmakerID": BOOKMAKER_ID,
                 "startsAfter": starts_after,
                 "startsBefore": starts_before,
-                "limit": 100,
+                "limit": min(100, allowance),
             }
             if cursor:
                 params["cursor"] = cursor
@@ -127,6 +132,7 @@ def _fetch_events(api_key: str, now: datetime) -> list[dict]:
             batch = payload.get("data")
             if not isinstance(batch, list):
                 raise ValueError("SportsGameOdds events response has no data list.")
+            archive_odds("NFL", "sportsgameodds", "events", batch)
             events.extend(
                 event
                 for event in batch

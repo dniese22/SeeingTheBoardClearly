@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from betting_history import archive_odds
 from mbb_data import DAYTON_SCHEDULE_SEASON, _load_schedules, _load_team_metadata, _team_scope, _write_json, export_mbb_data
 from mbb_odds import ODDS_PATH, _number, _scope_games
 from mbb_the_odds_api import SOURCE, _read_cache
@@ -64,7 +65,11 @@ def _extract_closing_lines(summary: dict) -> dict:
 def _fetch_game(game_id: str) -> dict:
     response = requests.get(SUMMARY_URL, params={"event": game_id}, timeout=30)
     response.raise_for_status()
-    return _extract_closing_lines(response.json())
+    summary = response.json()
+    if not isinstance(summary, dict) or not isinstance(summary.get("pickcenter") or [], list):
+        raise ValueError("ESPN returned invalid game odds.")
+    archive_odds("CBB", "espn", "pickcenter", summary.get("pickcenter") or [], event_id=game_id)
+    return _extract_closing_lines(summary)
 
 
 def backfill(schedules, cache: dict, team_metadata: dict, retry_missing: bool = False, now: datetime | None = None) -> dict:
