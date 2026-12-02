@@ -74,12 +74,7 @@ function renderColumnToggles(columns) {
     checkbox.style.cursor = "pointer";
     checkbox.addEventListener("change", () => {
       columnVisibility.set(column.key, checkbox.checked);
-      if (currentView === "futures") {
-        renderTable();
-        columnToggles.querySelector(`input[data-column-key="${column.key}"]`)?.focus();
-      } else {
-        applyColumnVisibility();
-      }
+      applyColumnVisibility();
     });
     label.appendChild(checkbox);
     label.appendChild(text);
@@ -801,23 +796,6 @@ function getColumnWidth(texts, context, minimumWidth) {
   return Math.max(minimumWidth, Math.ceil(high) + 24);
 }
 
-function getMatchupColumnWidths(columns, widths) {
-  const visible = columns
-    .map((column, index) => ({ column, width: widths[index] }))
-    .filter(({ column }) =>
-      column.type === "matchup" || columnVisibility.get(column.key) !== false
-    );
-  if (visible.some(({ column }) => column.key === "implied_vs_average")) {
-    const baseWidth = Math.ceil(Math.max(...visible.map(({ column, width }) =>
-      width / (column.key === "implied_vs_average" ? 1.5 : 1)
-    )));
-    return visible.map(({ column }) =>
-      baseWidth * (column.key === "implied_vs_average" ? 1.5 : 1)
-    );
-  }
-  return visible.map(({ width }) => width);
-}
-
 function renderTable() {
   tbody.replaceChildren();
   headerRow.replaceChildren();
@@ -1014,18 +992,15 @@ function renderTable() {
       headingWidth
     );
   });
-  const visibleWidths = currentView === "futures"
-    ? getMatchupColumnWidths(columns, columnWidths) : columnWidths;
-  const tableWidth = visibleWidths.reduce((total, width) => total + width, 0);
   table.style.setProperty(
     "--table-min-width",
-    `${tableWidth}px`
+    `${columnWidths.reduce((total, width) => total + width, 0)}px`
   );
   table.querySelector("colgroup")?.remove();
   const colgroup = document.createElement("colgroup");
-  visibleWidths.forEach((width) => {
+  columnWidths.forEach((width) => {
     const col = document.createElement("col");
-    col.style.width = currentView === "futures" ? `${width / tableWidth * 100}%` : `${width}px`;
+    col.style.width = `${width}px`;
     colgroup.appendChild(col);
   });
   table.prepend(colgroup);

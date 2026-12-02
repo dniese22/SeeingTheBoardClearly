@@ -446,8 +446,7 @@ Total (*) column displays the total in parentheses, with an asterisk for an
 implied total, followed by the average difference in brackets. The average
 comparison subtracts each team's displayed total from its historical average
 points scored. Missing actual lines and missing inputs for an implied total
-show a dash. In all three leagues, the combined column is 1.5 times as wide
-as the other visible Matchup Stats columns.
+show a dash.
 The visible-column controls use compact labels such as `Avg Points F/A` and
 `Avg vs. Team Total (*)`.
 Most table cells show no more than three lines of content. On narrow screens, the

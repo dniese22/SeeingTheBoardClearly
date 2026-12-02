@@ -64,22 +64,6 @@ for (const league of ["NFL", "CFB", "MBB"]) {
     home_team_total: "12.0", away_implied_vs_average: null, home_implied_vs_average: -2,
   }, {type: "implied-vs-average"}), "Away (10.0*) [—]\nHome (12.0) [-2.0]", league);
 }
-context.columnVisibility = new Map();
-const columns = [
-  {key: "matchup", type: "matchup"},
-  {key: "win_pct"},
-  {key: "implied_vs_average"},
-  {key: "ats_pct"},
-];
-assert.deepEqual(Array.from(context.getMatchupColumnWidths(columns, [180, 112, 220, 130])),
-  [180, 180, 270, 180]);
-context.columnVisibility.set("win_pct", false);
-assert.deepEqual(Array.from(context.getMatchupColumnWidths(columns, [180, 112, 220, 130])),
-  [180, 270, 180]);
-context.columnVisibility.set("implied_vs_average", false);
-assert.deepEqual(Array.from(context.getMatchupColumnWidths(columns, [180, 112, 220, 130])),
-  [180, 130]);
-
 async function checkProviderBoundary() {
   const mockedDate = class extends Date {
     static now() { return this.clock; }
