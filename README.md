@@ -241,10 +241,10 @@ without removing the matchup. Win selects the team with the higher
 historical win percentage; Cover ATS selects the higher scoring differential.
 Over shows both teams' records or their average over percentage. When
 DraftKings team-total lines are available, MBB uses them; otherwise, it uses
-implied totals calculated from the game total and team spreads. The Team
-Totals (Implied = *) and Average vs. Team Total columns mark each implied
-total and its corresponding average difference with an asterisk. Average
-differences use the selected Previous Games window. Missing lines or
+implied totals calculated from the game total and team spreads. The Average
+vs. Team Total (*) column shows each team's total in parentheses and its
+average scoring difference in brackets; an asterisk marks an implied total.
+Average differences use the selected Previous Games window. Missing lines or
 statistics are shown as dashes.
 MBB Team Stats wraps team names one word per line and sizes the Team column to
 the widest word. In MBB Matchup Stats, the matchup lists the away team above the
@@ -441,13 +441,15 @@ full-season wins and losses of opponents in the selected games window. Each
 opponent is counted once per matchup, including repeat matchups.
 NFL and CFB Matchup Stats use available DraftKings team totals and otherwise fall
 back independently for each team to an implied total, calculated from the game
-total and signed spread: `(game total - team spread) / 2`. The Team Totals
-(Implied = *) and Average vs. Team Total columns mark each implied total and
-its corresponding average difference with an asterisk. The average comparison subtracts each
-team's displayed total from its historical average points scored. Missing
-actual lines and missing inputs for an implied total show a dash.
+total and signed spread: `(game total - team spread) / 2`. The Average vs. Team
+Total (*) column displays the total in parentheses, with an asterisk for an
+implied total, followed by the average difference in brackets. The average
+comparison subtracts each team's displayed total from its historical average
+points scored. Missing actual lines and missing inputs for an implied total
+show a dash. In all three leagues, the combined column is 1.5 times as wide
+as the other visible Matchup Stats columns.
 The visible-column controls use compact labels such as `Avg Points F/A` and
-`Avg vs. Team Total`.
+`Avg vs. Team Total (*)`.
 Most table cells show no more than three lines of content. On narrow screens, the
 Team or Matchup column stays fixed while the remaining columns scroll horizontally.
 In the Matchup Stats table on phones, team abbreviations stack within a compact Matchup

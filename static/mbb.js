@@ -229,7 +229,7 @@ async function loadMbbFutures(version, view, league) {
   if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
   renderTable();
   const impliedNote = view === "predictions"
-    ? "" : " * indicates an implied total and its corresponding average difference.";
+    ? "" : " * indicates an implied team total.";
   const oddsNote = oddsError ? ` DraftKings odds unavailable: ${oddsError.message}.` : "";
   const supplementalNote = supplementalError ? ` SportsGameOdds unavailable: ${supplementalError.message}.` : "";
   const espnNote = espnError ? ` ESPN odds unavailable: ${espnError.message}.` : "";

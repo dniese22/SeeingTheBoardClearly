@@ -74,7 +74,12 @@ function renderColumnToggles(columns) {
     checkbox.style.cursor = "pointer";
     checkbox.addEventListener("change", () => {
       columnVisibility.set(column.key, checkbox.checked);
-      applyColumnVisibility();
+      if (currentView === "futures") {
+        renderTable();
+        columnToggles.querySelector(`input[data-column-key="${column.key}"]`)?.focus();
+      } else {
+        applyColumnVisibility();
+      }
     });
     label.appendChild(checkbox);
     label.appendChild(text);
@@ -84,8 +89,8 @@ function renderColumnToggles(columns) {
 }
 
 function getColumnToggleLabel(column) {
-  if (column.key === "implied_vs_average" && column.label === "Average vs. Team Total") {
-    return "Avg vs. Team Total";
+  if (column.key === "implied_vs_average") {
+    return "Avg vs. Team Total (*)";
   }
   const compactLabels = {
     avg_points_for_against: "Avg Points F/A",
@@ -234,8 +239,7 @@ function getColumnExplanation(column) {
     case "group_record": return `${currentLeague === "NFL"
       ? "Team's record against teams in its division"
       : "Team's record against teams in its conference"}; ${record ? "W - L" : "wins / games"}`;
-    case "implied_vs_average": return "Avg scored - team total";
-    case "team_score_totals": return "Team line; * = (total - spread) / 2";
+    case "implied_vs_average": return "Team total in parentheses; * marks an implied total, calculated as (game total - team spread) / 2. Brackets show average points scored - team total.";
     case "combined_scored_vs_over": return "Away avg + home avg - total";
     case "scored_average_comparison": return "Higher avg scored; difference";
     default: return "Source value";
@@ -321,9 +325,6 @@ function getDisplayValue(row, column) {
       ? `${edge > 0 ? "+" : ""}${edge.toFixed(1)}` : null;
     return coverEdge === null ? prediction : `${prediction}\nEdge: ${coverEdge}`;
   }
-  if (column.type === "team-score-totals") {
-    return `${formatFuturesTeamName(row.away_team)} ${row.away_team_total ?? "—"}\n${formatFuturesTeamName(row.home_team)} ${row.home_team_total ?? "—"}`;
-  }
   if (column.type === "combined-scored-vs-over") {
     return formatAverageDifference(row._combined_scored_vs_over);
   }
@@ -338,13 +339,11 @@ function getDisplayValue(row, column) {
     return `${team} ${formatAverageDifference(Math.abs(difference))}`;
   }
   if (column.type === "implied-vs-average") {
-    const awayMarker = !row.away_actual_team_total && row.away_implied_vs_average != null ? "*" : "";
-    const homeMarker = !row.home_actual_team_total && row.home_implied_vs_average != null ? "*" : "";
-    return `${formatFuturesTeamName(row.away_team)} ${formatAverageDifference(
+    return `${formatFuturesTeamName(row.away_team)} (${row.away_team_total ?? "—"}) ${formatAverageDifference(
       row.away_implied_vs_average
-    )}${awayMarker}\n${formatFuturesTeamName(row.home_team)} ${formatAverageDifference(
+    )}\n${formatFuturesTeamName(row.home_team)} (${row.home_team_total ?? "—"}) ${formatAverageDifference(
       row.home_implied_vs_average
-    )}${homeMarker}`;
+    )}`;
   }
   if (column.type === "team-pick") {
     const team = row[column.teamKey];
@@ -802,6 +801,23 @@ function getColumnWidth(texts, context, minimumWidth) {
   return Math.max(minimumWidth, Math.ceil(high) + 24);
 }
 
+function getMatchupColumnWidths(columns, widths) {
+  const visible = columns
+    .map((column, index) => ({ column, width: widths[index] }))
+    .filter(({ column }) =>
+      column.type === "matchup" || columnVisibility.get(column.key) !== false
+    );
+  if (visible.some(({ column }) => column.key === "implied_vs_average")) {
+    const baseWidth = Math.ceil(Math.max(...visible.map(({ column, width }) =>
+      width / (column.key === "implied_vs_average" ? 1.5 : 1)
+    )));
+    return visible.map(({ column }) =>
+      baseWidth * (column.key === "implied_vs_average" ? 1.5 : 1)
+    );
+  }
+  return visible.map(({ width }) => width);
+}
+
 function renderTable() {
   tbody.replaceChildren();
   headerRow.replaceChildren();
@@ -829,12 +845,7 @@ function renderTable() {
     const content = document.createElement("span");
     content.className = "cell-content";
     th.scope = "col";
-    if (column.key === "team_score_totals") {
-      const marker = document.createElement("span");
-      marker.className = "team-total-heading-marker";
-      marker.textContent = "(Implied = *)";
-      content.append("Team Totals ", marker);
-    } else if (column.key === "will_go_over" || column.key === "will_home_cover") {
+    if (column.key === "will_go_over" || column.key === "will_home_cover") {
       const record = column.key === "will_go_over" ? predictionRecord : coverPredictionRecord;
       const line = document.createElement("span");
       line.className = "prediction-record-heading";
@@ -946,9 +957,7 @@ function renderTable() {
     const values = displayRows.map((row) => row[index]);
     const headingWidth = Math.max(
       getColumnWidth([column.label], headingContext, 0),
-      column.key === "team_score_totals"
-        ? Math.ceil(headingContext.measureText("(Implied = *)").width) + 24
-        : column.key === "will_go_over" || column.key === "will_home_cover"
+      column.key === "will_go_over" || column.key === "will_home_cover"
         ? Math.ceil(headingContext.measureText(formatPredictionRecord(
             column.key === "will_go_over" ? predictionRecord : coverPredictionRecord
           )).width) + 24
@@ -1005,15 +1014,18 @@ function renderTable() {
       headingWidth
     );
   });
+  const visibleWidths = currentView === "futures"
+    ? getMatchupColumnWidths(columns, columnWidths) : columnWidths;
+  const tableWidth = visibleWidths.reduce((total, width) => total + width, 0);
   table.style.setProperty(
     "--table-min-width",
-    `${columnWidths.reduce((total, width) => total + width, 0)}px`
+    `${tableWidth}px`
   );
   table.querySelector("colgroup")?.remove();
   const colgroup = document.createElement("colgroup");
-  columnWidths.forEach((width) => {
+  visibleWidths.forEach((width) => {
     const col = document.createElement("col");
-    col.style.width = `${width}px`;
+    col.style.width = currentView === "futures" ? `${width / tableWidth * 100}%` : `${width}px`;
     colgroup.appendChild(col);
   });
   table.prepend(colgroup);

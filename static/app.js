@@ -315,13 +315,8 @@ function getTableColumns() {
       { key: "ats_pct", label: "Cover ATS", type: "team-pick", teamKey: "covering_team" },
       {
         key: "implied_vs_average",
-        label: "Average vs. Team Total",
+        label: "Average vs. Team Total (*)",
         type: "implied-vs-average",
-      },
-      {
-        key: "team_score_totals",
-        label: "Team Totals (Implied = *)",
-        type: "team-score-totals",
       },
       {
         key: "combined_scored_vs_over",
@@ -810,7 +805,7 @@ async function loadCurrentView() {
           : ` NFL team totals unavailable: ${teamTotalsError.message}. Using implied totals when possible.`
         : "";
       const impliedNote = view === "predictions"
-        ? "" : " * indicates an implied total and its corresponding average difference.";
+        ? "" : " * indicates an implied team total.";
       statusEl.textContent = metrics.length
         ? `Loaded ${metrics.length} next-game matchups using ${futures.season}${describeWindow(lastN)} statistics.${view === "predictions" ? ` ${predictionCoverageNote(metrics)}` : ""}${predictionLineError ? ` Historical line estimates unavailable: ${predictionLineError.message}.` : ""}${predictionScoringError ? ` Supplemental CFB scoring unavailable: ${predictionScoringError.message}.` : ""}${bettingLinesError ? ` Betting lines unavailable: ${bettingLinesError.message}` : ""}${teamTotalsErrorMessage}${collegeOddsError ? ` SportsGameOdds unavailable: ${collegeOddsError.message}.` : ""}${predictionHistoryError ? ` Prediction records unavailable: ${predictionHistoryError.message}` : ""}${impliedNote}`
         : `No upcoming matchups found.${teamTotalsErrorMessage}`;

@@ -446,10 +446,6 @@ h1 {
   white-space: nowrap;
 }
 
-#metricsTable th .team-total-heading-marker {
-  white-space: nowrap;
-}
-
 #metricsTable [data-column-key="avg_points_for_against"] .cell-content,
 #metricsTable [data-column-key="scoring_rank_off_def"] .cell-content {
   white-space: pre-line;
@@ -463,7 +459,7 @@ h1 {
 
 #metricsTable.mbb-history [data-column-key="team_name"] .cell-content,
 #metricsTable.mbb-history td[data-column-key="conference"] .cell-content,
-#metricsTable.cfb-futures td[data-column-key="team_score_totals"] .cell-content,
+#metricsTable td[data-column-key="implied_vs_average"] .cell-content,
 #metricsTable.mbb-futures td .cell-content {
   display: block;
   overflow: visible;
@@ -479,8 +475,7 @@ h1 {
   white-space: pre-line;
 }
 
-#metricsTable [data-column-key="implied_vs_average"] .cell-content,
-#metricsTable.cfb-futures [data-column-key="team_score_totals"] .cell-content {
+#metricsTable [data-column-key="implied_vs_average"] .cell-content {
   white-space: pre-line;
 }
 
