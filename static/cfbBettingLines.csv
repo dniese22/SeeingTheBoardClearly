@@ -1,2 +1,1 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401869534,UCLA,Indiana,DraftKings,-14.0,-11.5,+14,+11.5,-14,40.5,+330,+490,-425,-675,ok
