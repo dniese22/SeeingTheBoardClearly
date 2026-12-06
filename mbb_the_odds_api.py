@@ -9,7 +9,7 @@ import requests
 
 from betting_budget import BudgetExceeded, check_odds_budget
 from betting_history import archive_odds
-from cbb_odds_scope import dayton_only, involves_dayton
+from cbb_odds_scope import DAYTON_TEAM_ID, dayton_only, involves_dayton
 from mbb_data import (
     DAYTON_SCHEDULE_SEASON,
     _load_schedules,
@@ -35,7 +35,7 @@ API_KEY_ENV = "ODDS_API_KEY"
 API_URL = "https://api.the-odds-api.com/v4/sports/basketball_ncaab/odds"
 EVENTS_URL = "https://api.the-odds-api.com/v4/sports/basketball_ncaab/events"
 TEAM_TOTAL_STATE_PATH = ODDS_PATH.parent / "team-total-state.json"
-TEAM_TOTAL_DAILY_LIMIT = 5
+TEAM_TOTAL_DAILY_LIMIT = 6
 SOURCE = "The Odds API"
 BOOKMAKER = "draftkings"
 CAPTURED_FIELDS = (
@@ -43,6 +43,28 @@ CAPTURED_FIELDS = (
     "home_spread_odds", "away_spread", "away_spread_odds", "over_odds", "under_odds",
 )
 logger = logging.getLogger(__name__)
+
+
+class DailyFeaturedLimit(RuntimeError):
+    """Today's featured odds request was already attempted."""
+
+
+def _read_request_state(now: datetime) -> dict:
+    if TEAM_TOTAL_STATE_PATH.exists():
+        state = json.loads(TEAM_TOTAL_STATE_PATH.read_text(encoding="utf-8"))
+        if (not isinstance(state, dict) or not isinstance(state.get("date"), str)
+                or not isinstance(state.get("attempted"), list)
+                or any(not isinstance(item, str) for item in state["attempted"])
+                or not isinstance(state.get("games"), dict)
+                or not isinstance(state.get("featured_attempted", False), bool)):
+            raise ValueError("Invalid MBB team-total request state.")
+        if state["date"] > now.date().isoformat():
+            raise ValueError("MBB request state is dated in the future.")
+    else:
+        state = {"date": now.date().isoformat(), "attempted": [], "games": {}}
+    if state["date"] != now.date().isoformat():
+        state.update(date=now.date().isoformat(), attempted=[], featured_attempted=False)
+    return state
 
 
 def _read_cache() -> dict:
@@ -60,7 +82,13 @@ def _request_odds(session: requests.Session, api_key: str, event_ids: list[str] 
                   now: datetime | None = None) -> list[dict]:
     if event_ids is not None and not event_ids:
         return []
-    check_odds_budget(session, api_key, now or datetime.now(timezone.utc), 3)
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    state = _read_request_state(now)
+    if state.get("featured_attempted", False):
+        raise DailyFeaturedLimit("Today's CBB featured odds request was already attempted; saved odds were retained.")
+    check_odds_budget(session, api_key, now, 3)
+    state["featured_attempted"] = True
+    _write_json(TEAM_TOTAL_STATE_PATH, state)
     params = {
         "apiKey": api_key,
         "bookmakers": BOOKMAKER,
@@ -242,18 +270,7 @@ def _extract_team_totals(event: dict, home: str, away: str) -> dict:
 
 
 def _update_team_totals(api_key: str, session: requests.Session, now: datetime, candidates: list[tuple[dict, dict]]) -> None:
-    if TEAM_TOTAL_STATE_PATH.exists():
-        state = json.loads(TEAM_TOTAL_STATE_PATH.read_text(encoding="utf-8"))
-        if (not isinstance(state, dict) or not isinstance(state.get("date"), str)
-                or not isinstance(state.get("attempted"), list)
-                or any(not isinstance(item, str) for item in state["attempted"])
-                or not isinstance(state.get("games"), dict)):
-            raise ValueError("Invalid MBB team-total request state.")
-    else:
-        state = {"date": now.date().isoformat(), "attempted": [], "games": {}}
-    if state["date"] != now.date().isoformat():
-        state["date"] = now.date().isoformat()
-        state["attempted"] = []
+    state = _read_request_state(now)
 
     active_ids = {event["id"] for event, _ in candidates}
     if not dayton_only(now):
@@ -330,22 +347,25 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
     candidates = []
     unmatched = 0
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    selected = _dayton_event_ids(session, api_key, aliases, index, now) if dayton_only(now) else None
-    events = _request_odds(session, api_key, list(selected) if selected is not None else None, now)
-    if selected is not None:
-        seen = set()
-        for event in events:
-            event_id = event["id"]
+    restricted = dayton_only(now)
+    selected = _dayton_event_ids(session, api_key, aliases, index, now)
+    events = _request_odds(session, api_key, list(selected) if restricted else None, now)
+    seen = set()
+    for event in events:
+        event_id = event.get("id")
+        if isinstance(event_id, str) and event_id in selected:
             original, _ = selected[event_id]
             if event_id in seen:
                 raise ValueError("The Odds API returned duplicate Dayton event IDs.")
             if any(event.get(key) != original[key] for key in ("home_team", "away_team")):
                 raise ValueError("The Odds API returned mismatched Dayton event teams.")
             seen.add(event_id)
-        events.extend({**original, "bookmakers": []} for event_id, (original, _) in selected.items()
-                      if event_id not in seen)
+    events.extend({**original, "bookmakers": []} for event_id, (original, _) in selected.items()
+                  if event_id not in seen)
     for event in events:
         home, away = event.get("home_team"), event.get("away_team")
+        event_id = event.get("id")
+        is_selected_dayton = isinstance(event_id, str) and event_id in selected
         if not isinstance(home, str) or not isinstance(away, str):
             raise ValueError("The Odds API event has invalid team names.")
         start = _parse_datetime(event.get("commence_time"))
@@ -357,18 +377,18 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
             "teams": {"home": {"names": {"long": home}}, "away": {"names": {"long": away}}},
         }
         game = _match_schedule_game(match_input, aliases, index)
-        if selected is not None and (game is None or str(game["game_id"]) != selected[event["id"]][1]):
+        if is_selected_dayton and (game is None or str(game["game_id"]) != selected[event_id][1]):
             raise ValueError("The Odds API returned a Dayton event that does not match the selected schedule game.")
         if game is None:
             unmatched += 1
             continue
         if int(game["season"]) != DAYTON_SCHEDULE_SEASON or game.get("status_type_completed"):
             continue
-        if dayton_only(now) and not involves_dayton(game):
+        if restricted and not involves_dayton(game):
             raise ValueError("The Odds API returned a non-Dayton game for a Dayton-only request.")
         if _game_start(game) <= now:
             continue
-        lines = _extract_lines(event, game, allow_missing_bookmaker=selected is not None)
+        lines = _extract_lines(event, game, allow_missing_bookmaker=is_selected_dayton)
         if lines is None:
             continue
         game_id = str(game["game_id"])
@@ -393,11 +413,16 @@ def refresh_odds(api_key: str, schedules, now: datetime | None, session: request
             history[game_id] = record
     if unmatched:
         logger.warning("Could not match %s upcoming odds events to the schedule.", unmatched)
-    candidates.sort(key=lambda item: (_parse_datetime(item[0]["commence_time"]), item[1]["away_team"]))
+    candidates.sort(key=lambda item: (
+        DAYTON_TEAM_ID not in (item[1]["home_team_id"], item[1]["away_team_id"]),
+        _parse_datetime(item[0]["commence_time"]),
+        item[1]["away_team"],
+    ))
     _update_team_totals(api_key, session, now, candidates)
-    if selected is not None:
-        futures = {game_id: lines for game_id, lines in futures.items()
-                   if any(lines.get(key) is not None for key in (*CAPTURED_FIELDS, "home_team_total", "away_team_total"))}
+    selected_game_ids = {game_id for _, game_id in selected.values()}
+    futures = {game_id: lines for game_id, lines in futures.items()
+               if game_id not in selected_game_ids
+               or any(lines.get(key) is not None for key in (*CAPTURED_FIELDS, "home_team_total", "away_team_total"))}
     return (
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(), "history": history},
         {"source": SOURCE, "bookmaker": "DraftKings", "generated_at": now.isoformat(),
@@ -411,8 +436,12 @@ def main() -> None:
     if not api_key:
         raise RuntimeError(f"{API_KEY_ENV} is not set; existing odds were not changed.")
     schedules = _load_schedules()
-    with requests.Session() as session:
-        odds, futures = refresh_odds(api_key, schedules, None, session)
+    try:
+        with requests.Session() as session:
+            odds, futures = refresh_odds(api_key, schedules, None, session)
+    except DailyFeaturedLimit as error:
+        logger.info("%s", error)
+        return
     _write_json(ODDS_PATH, odds)
     _write_json(FUTURES_PATH, futures)
     export_mbb_data(schedules=schedules, odds_payload=odds)

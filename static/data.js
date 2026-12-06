@@ -115,6 +115,21 @@ function predictHomeCover(homeCoverEdge) {
   return edge > 0 ? "COVER" : "NOT COVER";
 }
 
+function predictVenueTotal(homeOver, awayOver) {
+  if ([homeOver, awayOver].some((value) =>
+    typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1
+  )) return null;
+  return homeOver > 0.5 && awayOver > 0.5 ? "OVER" : "UNDER";
+}
+
+function priorVenueOverPercentage(games, team, venue, league) {
+  const outcomes = games
+    .filter((game) => game[venue] === team && game.total !== null)
+    .map((game) => Math.sign(game.home_score + game.away_score - game.total))
+    .filter((outcome) => league !== "MBB" || outcome !== 0);
+  return outcomes.length ? outcomes.filter((outcome) => outcome > 0).length / outcomes.length : null;
+}
+
 function calculatePredictionBets(games, league, lastN, kind = "total") {
   const ordered = [...games].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const priorByTeam = new Map();
@@ -131,31 +146,43 @@ function calculatePredictionBets(games, league, lastN, kind = "total") {
         priorByTeam.get(team).push(prior);
       }
     }
-    if (kind === "total" ? game.total === null : game.home_spread == null) continue;
-    const stats = [game.away, game.home].map((team) => {
+    const totalPrediction = kind === "total" || kind === "venue-total";
+    if (totalPrediction ? game.total === null : game.home_spread == null) continue;
+    const previousGames = [game.away, game.home].map((team) => {
       const available = priorByTeam.get(team) ?? [];
-      const previous = lastN === null ? available : available.slice(-lastN);
-      if (!previous.length) return null;
-      const pointsFor = previous.reduce((sum, prior) =>
-        sum + (prior.home === team ? prior.home_score : prior.away_score), 0) / previous.length;
-      const pointsAgainst = previous.reduce((sum, prior) =>
-        sum + (prior.home === team ? prior.away_score : prior.home_score), 0) / previous.length;
-      return { pointsFor, pointsAgainst };
+      return lastN === null ? available : available.slice(-lastN);
     });
-    if (stats.some((stat) => stat === null)) continue;
-    const projectedScores = calculateProjectedScores(
-      stats[0].pointsFor, stats[0].pointsAgainst,
-      stats[1].pointsFor, stats[1].pointsAgainst
-    );
-    if (projectedScores === null) continue;
-    const prediction = kind === "total"
-      ? predictGameTotal(projectedScores.total, game.total)
-      : predictHomeCover(calculateHomeCoverEdge(projectedScores.homeMargin, game.home_spread));
+    let prediction;
+    if (kind === "venue-total") {
+      prediction = predictVenueTotal(
+        priorVenueOverPercentage(previousGames[1], game.home, "home", league),
+        priorVenueOverPercentage(previousGames[0], game.away, "away", league)
+      );
+    } else {
+      const stats = previousGames.map((previous, index) => {
+        const team = [game.away, game.home][index];
+        if (!previous.length) return null;
+        const pointsFor = previous.reduce((sum, prior) =>
+          sum + (prior.home === team ? prior.home_score : prior.away_score), 0) / previous.length;
+        const pointsAgainst = previous.reduce((sum, prior) =>
+          sum + (prior.home === team ? prior.away_score : prior.home_score), 0) / previous.length;
+        return { pointsFor, pointsAgainst };
+      });
+      if (stats.some((stat) => stat === null)) continue;
+      const projectedScores = calculateProjectedScores(
+        stats[0].pointsFor, stats[0].pointsAgainst,
+        stats[1].pointsFor, stats[1].pointsAgainst
+      );
+      if (projectedScores === null) continue;
+      prediction = kind === "total"
+        ? predictGameTotal(projectedScores.total, game.total)
+        : predictHomeCover(calculateHomeCoverEdge(projectedScores.homeMargin, game.home_spread));
+    }
     if (prediction === null) continue;
-    const difference = kind === "total" ? game.home_score + game.away_score - game.total
+    const difference = totalPrediction ? game.home_score + game.away_score - game.total
       : game.home_score - game.away_score + game.home_spread;
     const outcome = difference === 0 ? "pushes"
-      : (difference > 0) === (prediction === (kind === "total" ? "OVER" : "COVER")) ? "wins" : "losses";
+      : (difference > 0) === (prediction === (totalPrediction ? "OVER" : "COVER")) ? "wins" : "losses";
     bets.push({ home: game.home, away: game.away, prediction, outcome });
   }
   return bets;
@@ -172,6 +199,7 @@ function calculatePredictionRecord(games, league, lastN, kind = "total") {
 function predictionCoverageNote(rows) {
   const total = rows.length;
   const totals = rows.filter((row) => row._total_prediction != null).length;
+  const venueTotals = rows.filter((row) => row._venue_total_prediction != null).length;
   const spreads = rows.filter((row) => row._home_cover_prediction != null).length;
   const historicalTotals = rows.filter(
     (row) => row._total_line_source === "TeamRankings"
@@ -182,7 +210,7 @@ function predictionCoverageNote(rows) {
   const historical = historicalTotals || historicalSpreads
     ? ` † uses current scoring averages adjusted by prior-season TeamRankings trends (${historicalTotals} totals, ${historicalSpreads} spreads).`
     : "";
-  return `Predictions available: Over/Under ${totals}/${total}; Home Cover ${spreads}/${total}.${historical} Missing inputs show as —.`;
+  return `Predictions available: Over/Under ${totals}/${total}; Home and Away Are Overs ${venueTotals}/${total}; Home Cover ${spreads}/${total}.${historical} Missing inputs show as —.`;
 }
 
 function normalizeHistoricalTeamName(value) {
@@ -714,6 +742,7 @@ function buildFuturesMetrics(
       _prediction_total_line: totalLine,
       _prediction_home_spread: homeSpread,
       _total_prediction: predictGameTotal(projectedScores?.total, totalLine),
+      _venue_total_prediction: predictVenueTotal(homeStats?.home_over_pct, awayStats?.away_over_pct),
       _home_cover_prediction: predictHomeCover(homeCoverEdge),
       _total_line_source: hasMarketTotal
         ? "market" : fallbackLines.total != null ? "TeamRankings" : null,

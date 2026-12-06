@@ -63,6 +63,7 @@ const narrowTableViewport = window.matchMedia("(max-width: 600px)");
 let isNarrowTableViewport = narrowTableViewport.matches;
 let metrics = [];
 let predictionRecord = null;
+let venueTotalPredictionRecord = null;
 let coverPredictionRecord = null;
 let seasons = [];
 let currentLeague = "NFL";
@@ -299,6 +300,7 @@ function getTableColumns() {
     return [
       { key: "matchup", label: "Matchup", type: "matchup" },
       { key: "will_go_over", label: "Will It Go Over", type: "over-prediction" },
+      { key: "home_away_over", label: "Home and Away Are Overs", type: "venue-over-prediction" },
       { key: "will_home_cover", label: "Will Home Team Cover", type: "cover-prediction" },
     ];
   }
@@ -627,6 +629,7 @@ async function loadCurrentView() {
   const season = Number(seasonSelect.value);
   if (view === "predictions") {
     predictionRecord = null;
+    venueTotalPredictionRecord = null;
     coverPredictionRecord = null;
   }
 
@@ -781,6 +784,7 @@ async function loadCurrentView() {
           if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
           if (history.some((game) => game.total !== null)) {
             predictionRecord = calculatePredictionRecord(history, league, lastN);
+            venueTotalPredictionRecord = calculatePredictionRecord(history, league, lastN, "venue-total");
           } else {
             predictionHistoryError = new Error("Historical game totals unavailable for Over/Under records.");
           }
@@ -880,6 +884,7 @@ function handleLeagueChange(league) {
   futuresSortDirection = null;
   futuresSortKey = null;
   predictionSortDirection = null;
+  predictionSortKey = null;
   historySort = { key: "team_name", rank: "offense", direction: "ascending" };
   selectedTeam = "";
   cfbTeamFilterValue = "ap_top_25";
@@ -920,6 +925,7 @@ function handleViewChange(view) {
   futuresSortDirection = null;
   futuresSortKey = null;
   predictionSortDirection = null;
+  predictionSortKey = null;
   updateViewUI();
   loadCurrentView();
 }

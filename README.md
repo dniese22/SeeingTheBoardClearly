@@ -133,6 +133,11 @@ Click **Will It Go Over** to sort OVER first; click again for UNDER first.
 Unavailable predictions remain last, with matchups ordered by start time and
 then alphabetically within each group.
 
+**Home and Away Are Overs** shows OVER when the home team's home Over percentage and the
+away team's away Over percentage are both above 50%; otherwise it shows UNDER.
+The selected Previous Games window is applied before the home/away split.
+Missing venue records show a dash. Click the heading to sort OVER or UNDER first.
+
 **Will Home Team Cover** shows COVER when both the home team's average scoring
 margin (points scored minus points allowed) and its average points scored minus
 the away team's average points scored exceed the negated home spread. For
@@ -145,7 +150,10 @@ wins-losses-pushes** backtest for all available games in the league's current
 season, regardless of the visible team or conference filter. For each past
 game, the site reconstructs both historical teams' scoring and allowed averages
 using their games that started at least 24 hours earlier. The selected Previous
-Games window applies to those earlier games. If the original game total and
+Games window applies to those earlier games. Home and Away Are Overs instead reconstructs
+each team's Over record at the relevant venue from that window. CBB excludes
+pushes from those percentages; NFL and CFB count them as non-Overs, matching
+their Team Stats. If the original game total and
 both teams' inputs were available, it counts one hypothetical bet on OVER or
 UNDER according to the rule. A pick wins when the final total is on the
 predicted side of the line, loses when it is on the opposite side, and pushes
@@ -254,7 +262,7 @@ word of each team name; the full names remain in Matchup. The Record Percentage 
 Cover ATS percentages in Team Stats and follows the same Matchup Stats filtering and
 coloring rules as NFL and CFB.
 
-The **Update Men's Basketball Odds** workflow runs at 10:30 and 22:30 UTC and
+The **Update Men's Basketball Odds** workflow runs at 10:30 UTC and
 can also be started manually. It requests upcoming DraftKings moneylines,
 spreads, and totals from [The Odds API](https://the-odds-api.com/) using the
 `ODDS_API_KEY` Actions secret. Each successful update saves the latest
@@ -293,18 +301,25 @@ remain unavailable, not losses. Already checked games with missing lines can
 be rechecked by running `python mbb_espn_history.py --retry-missing`. ESPN
 backfills do not replace previously captured pregame lines.
 
-Each scheduled Odds API request
-costs up to 3 credits, or up to 186 credits in a 31-day month; manual runs and
-other uses of the same key consume additional credits. Missing secrets, API
-failures, or exhausted credits fail the odds workflow without replacing saved
-lines. The separate daily score export continues to use the saved cache and
-ESPN backfill.
+The featured Odds API request costs up to 3 credits, or up to 93 credits in a
+31-day month. Only one featured request is attempted per UTC day, including
+manual runs; subsequent runs retain the saved odds and skip team-total requests.
+The attempt is recorded before the request, so a failed request is not retried
+until the next UTC day. Other uses of the same key consume additional credits.
+Missing secrets, API failures, or exhausted credits fail the odds workflow
+without replacing saved lines. The separate daily score export continues to
+use the saved cache and ESPN backfill.
 Unmatched provider events and remaining credits are reported in workflow logs.
 
-The workflow also requests DraftKings team totals for up to five upcoming
-games per UTC day, nearest tipoff first, using The Odds API's per-event
-market endpoint. This costs up to one credit per game, or 155 credits in a
-31-day month, in addition to the featured-market requests. The daily limit
+The workflow also requests DraftKings team totals for up to six upcoming
+games per UTC day using The Odds API's per-event market endpoint. Dayton
+games are requested first, then other games, with nearest tipoff first within
+each group. The metadata-only event list also identifies Dayton games missing
+from the bulk featured-market response. Moneylines, spreads, and game totals
+are fetched together for all available games in one request. Priority cannot
+override credits or daily attempts already spent. Team totals cost up to one
+credit per game, or 186 credits in a 31-day month, in addition to the
+featured-market requests. The daily limit
 is shared by scheduled and manual runs, with attempts recorded in
 `static/data/mbb/team-total-state.json` and committed even if a refresh fails.
 Existing captures are retained for upcoming games when the daily budget is
@@ -329,8 +344,8 @@ from The Odds API. It matches upcoming events to the CFB schedule and requests
 up to three games per UTC day, prioritizing games not yet checked, then kickoff
 time. The free event list does not consume credits; the team-total requests
 cost up to 93 credits in a 31-day month. Together with the documented MBB
-maximum, scheduled usage can reach approximately 434 credits per month;
-manual runs and other uses of the same key can consume additional credits.
+maximum, scheduled usage can reach approximately 372 credits in a 31-day
+month; other uses of the same key can consume additional credits.
 Attempts are persisted even on failure, and previously captured lines are
 retained for matched upcoming games until refreshed; they can be stale.
 DraftKings market availability and account access are not guaranteed. If the

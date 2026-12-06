@@ -10,7 +10,9 @@ import requests
 
 from betting_budget import BudgetExceeded
 from mbb_data import _payload, _team_scope
-from mbb_the_odds_api import _extract_team_totals, _request_odds, _update_team_totals, main, refresh_odds
+from mbb_the_odds_api import (
+    DailyFeaturedLimit, _extract_team_totals, _request_odds, _update_team_totals, main, refresh_odds,
+)
 from test_mbb_odds import schedule_game
 
 
@@ -173,10 +175,13 @@ class TheOddsApiTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "outside the requested"):
             refresh_odds("key", self.schedules, NOW, BadSession([{**event(), "id": "other"}]))
+        self.state_path.unlink()
         with self.assertRaisesRegex(ValueError, "mismatched Dayton event teams"):
             refresh_odds("key", self.schedules, NOW, BadSession([{**event(), "away_team": "Other"}]))
+        self.state_path.unlink()
         with self.assertRaisesRegex(ValueError, "duplicate Dayton event IDs"):
             refresh_odds("key", self.schedules, NOW, BadSession([event(), event()]))
+        self.state_path.unlink()
         with self.assertRaisesRegex(ValueError, "does not match the selected schedule"):
             refresh_odds("key", self.schedules, NOW, BadSession([
                 {**event(), "commence_time": "2026-11-09T19:00:00Z"},
@@ -209,8 +214,69 @@ class TheOddsApiTests(unittest.TestCase):
         session = Session([future])
         _, futures = refresh_odds("test-key", self.schedules, december, session)
         self.assertEqual(len(futures["games"]), 1)
-        self.assertNotIn("eventIds", session.calls[0][1])
-        self.assertEqual(session.calls[0][1]["markets"], "h2h,spreads,totals")
+        self.assertNotIn("markets", session.calls[0][1])
+        self.assertNotIn("eventIds", session.calls[1][1])
+        self.assertEqual(session.calls[1][1]["markets"], "h2h,spreads,totals")
+
+    def test_dayton_team_totals_take_priority_over_earlier_games(self):
+        december = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+        dayton = {**event(), "commence_time": "2026-12-01T19:00:00Z",
+                  "home_team": "Duke Blue Devils", "away_team": "Dayton Flyers"}
+        games = [schedule_game(2027, 26, dayton["commence_time"], 150, "Duke Blue Devils",
+                               2168, "Dayton Flyers", completed=False)]
+        other_events = []
+        for i in range(6):
+            name = f"Other School {i}"
+            start = f"2026-12-01T{13 + i}:00:00Z"
+            self.team_metadata[300 + i] = {"name": name, "conference": "ACC"}
+            games.append(schedule_game(2027, 30 + i, start, 150, "Duke Blue Devils",
+                                       300 + i, name, completed=False))
+            other_events.append({**event(), "id": f"other{i}", "commence_time": start,
+                                 "home_team": "Duke Blue Devils", "away_team": name})
+        self.schedules = pl.DataFrame(games)
+        session = Session([*other_events, dayton])
+        _, futures = refresh_odds("key", self.schedules, december, session)
+        urls = [url for url, params, _ in session.calls if params.get("markets") == "team_totals"]
+        self.assertEqual([url.split("/")[-2] for url in urls],
+                         ["oddsevent", "other0", "other1", "other2", "other3", "other4"])
+        self.assertEqual(len(futures["games"]), 7)
+        self.assertEqual(futures["games"][0]["game_id"], 30)
+
+    def test_dayton_team_totals_requested_when_bulk_response_omits_game(self):
+        december = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+        source = {**event(), "commence_time": "2026-12-01T19:00:00Z"}
+        self.schedules = pl.DataFrame([{**self.game, "start_date": source["commence_time"]}])
+
+        class NoFeaturedSession(Session):
+            def get(self, url, params, timeout):
+                if params.get("markets") == "h2h,spreads,totals":
+                    self.calls.append((url, params, timeout))
+                    return Response([])
+                if params.get("markets") == "team_totals":
+                    self.calls.append((url, params, timeout))
+                    return Response({**source, "bookmakers": [{"key": "draftkings", "markets": [{
+                        "key": "team_totals", "outcomes": [
+                            {"name": "Over", "description": "Dayton Flyers", "point": 72.5},
+                        ]}]}]})
+                return super().get(url, params, timeout)
+
+        session = NoFeaturedSession([source])
+        _, futures = refresh_odds("key", self.schedules, december, session)
+        self.assertEqual(futures["games"][0]["home_team_total"], 72.5)
+        self.assertEqual(session.calls[-1][1]["markets"], "team_totals")
+
+    def test_prior_attempts_still_limit_dayton_team_total_requests(self):
+        december = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+        source = {**event(), "commence_time": "2026-12-01T19:00:00Z"}
+        self.schedules = pl.DataFrame([{**self.game, "start_date": source["commence_time"]}])
+        self.state_path.write_text(json.dumps({
+            "date": december.date().isoformat(),
+            "attempted": ["other0", "other1", "other2", "other3", "other4", "other5"],
+            "games": {},
+        }), encoding="utf-8")
+        session = Session([source])
+        refresh_odds("key", self.schedules, december, session)
+        self.assertFalse(any(params.get("markets") == "team_totals" for _, params, _ in session.calls))
 
     def test_featured_budget_limit_blocks_paid_request(self):
         session = Session([event()])
@@ -218,6 +284,7 @@ class TheOddsApiTests(unittest.TestCase):
             with self.assertRaises(BudgetExceeded):
                 _request_odds(session, "key", now=NOW)
         self.assertEqual(session.calls, [])
+        self.assertFalse(self.state_path.exists())
 
     def test_team_total_budget_limit_keeps_cached_lines(self):
         self.state_path.write_text(json.dumps({
@@ -281,6 +348,7 @@ class TheOddsApiTests(unittest.TestCase):
         bad["bookmakers"][0]["markets"][2]["outcomes"][1]["point"] = 151
         with self.assertRaisesRegex(ValueError, "totals do not match"):
             self.refresh([bad])
+        self.state_path.unlink()
         with self.assertRaisesRegex(ValueError, "duplicate Dayton events"):
             self.refresh([event(), event()])
         with self.assertRaisesRegex(ValueError, "duplicate Dayton events"):
@@ -294,6 +362,7 @@ class TheOddsApiTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as error:
             _request_odds(BadSession(), "secret")
         self.assertNotIn("secret", str(error.exception))
+        self.state_path.unlink()
         response = Response([])
         response.status_code = 401
         with patch.object(Session, "get", return_value=response):
@@ -319,7 +388,7 @@ class TheOddsApiTests(unittest.TestCase):
         self.assertEqual(_extract_team_totals(source, "Dayton Flyers", "Duke Blue Devils"),
                          {"home_team_total": None, "away_team_total": None})
 
-    def test_refresh_publishes_actual_totals_and_reuses_same_day_capture(self):
+    def test_refresh_publishes_actual_totals_and_blocks_second_daily_request(self):
         source = event()
 
         class AvailableSession(Session):
@@ -337,14 +406,31 @@ class TheOddsApiTests(unittest.TestCase):
         _, futures = refresh_odds("test-key", self.schedules, NOW, session)
         lines = futures["games"][0]
         self.assertEqual((lines["home_team_total"], lines["away_team_total"]), (72.5, 78.5))
-        _, futures = refresh_odds("test-key", self.schedules, NOW, session)
-        lines = futures["games"][0]
-        self.assertEqual((lines["home_team_total"], lines["away_team_total"]), (72.5, 78.5))
-        self.assertEqual(len(session.calls), 5)
+        with self.assertRaises(DailyFeaturedLimit):
+            refresh_odds("test-key", self.schedules, NOW, session)
+        self.assertEqual(len(session.calls), 4)
+
+    def test_failed_featured_attempt_is_not_retried_until_next_utc_day(self):
+        class BadSession(Session):
+            def get(self, url, params, timeout):
+                self.calls.append((url, params, timeout))
+                raise requests.ConnectionError("network error")
+
+        session = BadSession([])
+        with self.assertRaisesRegex(RuntimeError, "network error"):
+            _request_odds(session, "key", now=NOW)
+        self.assertTrue(json.loads(self.state_path.read_text(encoding="utf-8"))["featured_attempted"])
+        with self.assertRaises(DailyFeaturedLimit):
+            _request_odds(session, "key", now=NOW)
+        self.assertEqual(len(session.calls), 1)
+        next_day = NOW.replace(day=8)
+        with self.assertRaisesRegex(RuntimeError, "network error"):
+            _request_odds(session, "key", now=next_day)
+        self.assertEqual(len(session.calls), 2)
 
     def test_daily_budget_persists_and_resets_with_saved_totals(self):
         candidates = []
-        for i in range(7):
+        for i in range(8):
             source = {**event(), "id": f"game{i}"}
             candidates.append((source, {}))
 
@@ -364,15 +450,15 @@ class TheOddsApiTests(unittest.TestCase):
 
         session = TotalsSession()
         _update_team_totals("secret", session, NOW, candidates)
-        self.assertEqual(len(session.calls), 5)
+        self.assertEqual(len(session.calls), 6)
         self.assertEqual(candidates[0][1]["home_team_total"], 72.5)
         self.assertEqual(candidates[0][1]["away_team_total"], 78.5)
-        self.assertIsNone(candidates[5][1]["home_team_total"])
+        self.assertIsNone(candidates[6][1]["home_team_total"])
         _update_team_totals("secret", session, NOW, candidates)
-        self.assertEqual(len(session.calls), 5)
+        self.assertEqual(len(session.calls), 6)
         later = NOW.replace(day=8)
         _update_team_totals("secret", session, later, candidates[2:])
-        self.assertEqual(len(session.calls), 10)
+        self.assertEqual(len(session.calls), 12)
 
     def test_failed_team_total_request_is_counted_and_secret_is_not_logged(self):
         class BadSession:
@@ -417,6 +503,19 @@ class TheOddsApiTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "HTTP 429"):
                 main()
+        self.assertEqual(self.cache_path.read_text(encoding="utf-8"), original)
+        export.assert_not_called()
+
+    def test_daily_featured_limit_keeps_saved_files(self):
+        original = '{"source":"The Odds API","history":{}}'
+        self.cache_path.write_text(original, encoding="utf-8")
+        with (
+            patch.dict("os.environ", {"ODDS_API_KEY": "test-key"}),
+            patch("mbb_the_odds_api._load_schedules", return_value=self.schedules),
+            patch("mbb_the_odds_api.refresh_odds", side_effect=DailyFeaturedLimit("already attempted")),
+            patch("mbb_the_odds_api.export_mbb_data") as export,
+        ):
+            main()
         self.assertEqual(self.cache_path.read_text(encoding="utf-8"), original)
         export.assert_not_called()
 

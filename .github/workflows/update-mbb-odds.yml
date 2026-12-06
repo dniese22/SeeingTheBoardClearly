@@ -2,7 +2,7 @@ name: Update Men's Basketball Odds
 
 on:
   schedule:
-    - cron: "30 10,22 * * *"
+    - cron: "30 10 * * *"
   workflow_dispatch: {}
   workflow_call:
     inputs:

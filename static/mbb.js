@@ -210,6 +210,7 @@ async function loadMbbFutures(version, view, league) {
       if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
       if (history.some((game) => game.total !== null)) {
         predictionRecord = calculatePredictionRecord(history, league, lastN);
+        venueTotalPredictionRecord = calculatePredictionRecord(history, league, lastN, "venue-total");
       } else {
         predictionHistoryError = new Error("Historical game totals unavailable for Over/Under records.");
       }
