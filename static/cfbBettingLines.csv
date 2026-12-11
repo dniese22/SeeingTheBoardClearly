@@ -1,10 +1,10 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
 401874406,Cincinnati,Alabama,DraftKings,-13.5,+11.5,+13.5,-11.5,-13.5,54.5,+310,+390,-395,-520,ok
 401874297,Boise State,Texas,DraftKings,-20.5,+21,+20.5,-21,-20.5,51.5,+950,+850,-1650,-1450,ok
-401874295,Indiana,BYU,DraftKings,-1.5,-2.5,+1.5,+2.5,-1.5,43.5,-142,+110,+120,-130,ok
+401874295,Indiana,BYU,DraftKings,-1.5,-2.5,+1.5,+2.5,-1.5,43.5,-142,+105,+120,-125,ok
 401874296,Iowa,Tennessee,DraftKings,-4.0,+6,+4,-6,-4,36.5,+205,+164,-250,-198,ok
 401874298,Texas Tech,Miami,DraftKings,-7.0,+6.5,+7,-6.5,-7,64.5,+200,+215,-245,-265,ok
-401874411,Arizona State,Washington,DraftKings,-4.5,+4.5,+4.5,-4.5,-4.5,49.5,+160,+180,-192,-218,ok
+401874411,Arizona State,Washington,DraftKings,-5.5,+4.5,+5.5,-4.5,-5.5,49.5,+160,+180,-192,-218,ok
 401874414,Liberty,New Mexico,DraftKings,3.0,-2.5,-3,+2.5,+3,42.5,-135,-155,+114,+130,ok
 401915245,Stanford,Oregon State,DraftKings,-2.5,+1.5,+2.5,-1.5,-2.5,65.5,+100,+110,-120,-130,ok
 401874419,Illinois,North Carolina,DraftKings,-6.0,+4,+6,-4,-6,48.5,+154,+195,-185,-238,ok
@@ -14,13 +14,13 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401874423,Army,Virginia Tech,DraftKings,-3.5,+3.5,+3.5,-3.5,-3.5,50.5,+130,+130,-155,-155,ok
 401915453,Duke,Arizona,DraftKings,-4.5,+5.5,+4.5,-5.5,-4.5,51.5,+170,+170,-205,-205,ok
 401874424,East Carolina,South Carolina,DraftKings,-11.5,+11.5,+11.5,-11.5,-11.5,45.5,+410,+410,-550,-550,ok
-401874425,Oklahoma State,Clemson,DraftKings,2.5,-2.5,-2.5,+2.5,+2.5,52.5,-142,-135,+120,+114,ok
+401874425,Oklahoma State,Clemson,DraftKings,-1.5,-2.5,+1.5,+2.5,-1.5,51.5,-142,-112,+120,-108,ok
 401874426,Houston,Oregon,DraftKings,-4.0,+4,+4,-4,-4,55.5,+154,+160,-185,-192,ok
-401874427,Louisville,Auburn,DraftKings,-7.0,+7,+7,-7,-7,49.5,+220,+220,-270,-270,ok
+401874427,Louisville,Auburn,DraftKings,-7.5,+7,+7.5,-7,-7.5,49.5,+220,+220,-270,-270,ok
 401874428,Penn State,Kentucky,DraftKings,-3.0,+3,+3,-3,-3,46.5,+145,+130,-175,-155,ok
 401874429,Florida,Nebraska,DraftKings,3.0,-2.5,-3,+2.5,+3,47.5,-142,-148,+120,+124,ok
-401874396,SMU,UCLA,DraftKings,-4.5,+4.5,+4.5,-4.5,-4.5,48.5,+154,+164,-185,-198,ok
+401874396,SMU,UCLA,DraftKings,-4.5,+4.5,+4.5,-4.5,-4.5,48.5,+154,+180,-185,-218,ok
 401874430,USC,Ole Miss,DraftKings,-1.5,-1.5,+1.5,+1.5,-1.5,58.5,-115,-112,-105,-108,ok
-401874431,Baylor,Missouri,DraftKings,-1.5,+7,+1.5,-7,-1.5,43.5,+225,+114,-278,-135,ok
+401874431,Baylor,Missouri,DraftKings,-3.5,+7,+3.5,-7,-3.5,41.5,+225,+150,-278,-180,ok
 401874432,Oklahoma,Wisconsin,DraftKings,4.0,-5.5,-4,+5.5,+4,37.5,-225,-198,+185,+164,ok
 401874395,Iowa State,LSU,DraftKings,-6.5,+6.5,+6.5,-6.5,-6.5,51.5,+200,+210,-245,-258,ok
