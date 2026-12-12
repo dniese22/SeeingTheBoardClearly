@@ -291,8 +291,6 @@ function getTableColumns() {
   if (currentView === "mm-winners") {
     return [
       { key: "team_name", label: "Team", type: "team" },
-      { key: "scoring_off_rank", label: "Offensive Scoring Rank", type: "mm-rank" },
-      { key: "scoring_def_rank", label: "Defensive Scoring Rank", type: "mm-rank" },
     ];
   }
 

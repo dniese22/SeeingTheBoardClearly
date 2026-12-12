@@ -208,7 +208,9 @@ function getColumnExplanation(column) {
   const record = metricDisplayMode === "record";
   switch (column.key) {
     case "season": return "Season year";
-    case "team_name": return "Team name";
+    case "team_name": return currentView === "mm-winners"
+      ? "Teams ranked in the top 50 in both offensive and defensive scoring among available Division I teams. Rankings use full-season overall averages: points scored highest first and points allowed lowest first. Tied teams share a rank."
+      : "Team name";
     case "matchup": return "Away @ home; local start time";
     case "result": return "Final score; ✓ marks the team with the higher score";
     case "over_result": return "OVER, UNDER or PUSH versus the betting total (in parentheses); the combined score and its difference from the total are below";
@@ -235,8 +237,6 @@ function getColumnExplanation(column) {
         ? "[avg ATS margin]" : "[avg score margin]"}`;
     case "avg_points_for_against": return "Avg scored; avg allowed";
     case "scoring_rank_off_def": return "Rank: scored high; allowed low";
-    case "scoring_off_rank": return "Division I rank by average points scored, highest first";
-    case "scoring_def_rank": return "Division I rank by average points allowed, lowest first";
     case "ap_rank": return "AP poll rank";
     case "conference": return "Team conference";
     case "opponents_record": return record ? "Sum of opp W - L" : "Opp wins / opp games";
@@ -284,7 +284,6 @@ function formatFuturesStart(row) {
 }
 
 function getDisplayValue(row, column) {
-  if (column.type === "mm-rank") return String(row[column.key] ?? "—");
   if (column.type === "season") {
     return row.season === null || row.season === undefined
       ? "—"

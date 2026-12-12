@@ -32,6 +32,10 @@ context.metricDisplayMode = "percentage";
 assert.match(context.getColumnExplanation({key: "over_pct"}), /non-push/);
 context.currentView = "futures";
 assert.equal(context.getColumnExplanation({key: "combined_scored_vs_over"}), "Away avg + home avg - total");
+context.currentView = "mm-winners";
+assert.match(context.getColumnExplanation({key: "team_name"}), /top 50 in both offensive and defensive scoring/);
+context.currentView = "percentages";
+assert.equal(context.getColumnExplanation({key: "team_name"}), "Team name");
 
 vm.runInContext(`
   globalThis.columnVisibility = new Map();
