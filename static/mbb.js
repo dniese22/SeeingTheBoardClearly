@@ -59,6 +59,13 @@ function mbbTeamMatchesFilter(row) {
   return row.conference === mbbTeamFilterValue;
 }
 
+function marchMadnessCandidates(rows) {
+  return addScoringRanks(rows).filter((row) =>
+    Number.isInteger(row.scoring_off_rank) && row.scoring_off_rank <= 50 &&
+    Number.isInteger(row.scoring_def_rank) && row.scoring_def_rank <= 50
+  );
+}
+
 // Average game length (2h) plus a half hour buffer.
 const MBB_VISIBLE_DURATION_MS = 2.5 * 60 * 60 * 1000;
 

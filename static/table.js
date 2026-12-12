@@ -235,6 +235,8 @@ function getColumnExplanation(column) {
         ? "[avg ATS margin]" : "[avg score margin]"}`;
     case "avg_points_for_against": return "Avg scored; avg allowed";
     case "scoring_rank_off_def": return "Rank: scored high; allowed low";
+    case "scoring_off_rank": return "Division I rank by average points scored, highest first";
+    case "scoring_def_rank": return "Division I rank by average points allowed, lowest first";
     case "ap_rank": return "AP poll rank";
     case "conference": return "Team conference";
     case "opponents_record": return record ? "Sum of opp W - L" : "Opp wins / opp games";
@@ -282,6 +284,7 @@ function formatFuturesStart(row) {
 }
 
 function getDisplayValue(row, column) {
+  if (column.type === "mm-rank") return String(row[column.key] ?? "—");
   if (column.type === "season") {
     return row.season === null || row.season === undefined
       ? "—"
@@ -927,7 +930,9 @@ function renderTable() {
     footer.appendChild(logicButton);
     footerRow.appendChild(footer);
   });
-  const renderedMetrics = currentView === "results" ? sortResultsRows(metrics)
+  const renderedMetrics = currentView === "mm-winners"
+    ? [...metrics].sort((a, b) => getTeamName(a).localeCompare(getTeamName(b)))
+    : currentView === "results" ? sortResultsRows(metrics)
     : currentView === "futures" || currentView === "predictions"
     ? sortFuturesRows(metrics) : sortHistoryRows(metrics);
   const displayRows = renderedMetrics.map((row) =>
@@ -1024,7 +1029,9 @@ function renderTable() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = columns.length;
-    cell.textContent = currentView === "results"
+    cell.textContent = currentView === "mm-winners"
+      ? "No teams meet both top-50 scoring rank criteria."
+      : currentView === "results"
       ? "No completed matchups found."
       : currentView === "futures" || currentView === "predictions"
         ? "No upcoming matchups found."

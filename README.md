@@ -215,6 +215,10 @@ Scoring Rank Off/Def ranks all Division I teams by average points scored
 window and Overall/Home/Away split. Ties share a rank and skip the subsequent
 positions; teams without games in the selected split show a dash. These are
 unadjusted scoring ranks, not KenPom efficiency rankings.
+The CBB **MM Winners** view lists teams ranked in the top 50 for both
+offensive and defensive scoring, using current-season full-season overall
+averages for all available Division I teams. Tied ranks share a position.
+This is a screening rule, not a tournament field or a guarantee of success.
 NFL and CFB Team Stats also show Scoring Rank Off/Def immediately after average
 points. Rankings use the same scoring, ties, Previous Games window, and
 Overall/Home/Away rules. NFL ranks its available NFL teams; CFB ranks the

@@ -8,6 +8,7 @@ const percentagesViewButton = document.getElementById("percentagesViewButton");
 const futuresViewButton = document.getElementById("futuresViewButton");
 const predictionsViewButton = document.getElementById("predictionsViewButton");
 const resultsViewButton = document.getElementById("resultsViewButton");
+const mmWinnersViewButton = document.getElementById("mmWinnersViewButton");
 const resultsWeekControl = document.getElementById("resultsWeekControl");
 const resultsWeekFilter = document.getElementById("resultsWeekFilter");
 const resultsTeamControl = document.getElementById("resultsTeamControl");
@@ -287,6 +288,14 @@ function getMetricKeys(rows) {
 function getTableColumns() {
   const columns = [];
 
+  if (currentView === "mm-winners") {
+    return [
+      { key: "team_name", label: "Team", type: "team" },
+      { key: "scoring_off_rank", label: "Offensive Scoring Rank", type: "mm-rank" },
+      { key: "scoring_def_rank", label: "Defensive Scoring Rank", type: "mm-rank" },
+    ];
+  }
+
   if (currentView === "results") {
     return [
       { key: "matchup", label: "Matchup", type: "matchup" },
@@ -528,10 +537,11 @@ function teamMatchesFilter(row) {
 
 function updateViewUI() {
   const resultsView = currentView === "results";
+  const mmWinnersView = currentView === "mm-winners";
   const matchupView = currentView === "futures" || currentView === "predictions" || resultsView;
   const predictionsView = currentView === "predictions";
   const isMbb = currentLeague === "MBB";
-  tableTitle.textContent = resultsView ? "Matchup Results"
+  tableTitle.textContent = mmWinnersView ? "MM Winners" : resultsView ? "Matchup Results"
     : predictionsView ? "Matchup Predictions"
     : matchupView ? "Matchup Stats" : "Team Stats";
   percentagesViewButton.setAttribute(
@@ -541,20 +551,22 @@ function updateViewUI() {
   futuresViewButton.setAttribute("aria-pressed", String(currentView === "futures"));
   predictionsViewButton.setAttribute("aria-pressed", String(predictionsView));
   resultsViewButton.setAttribute("aria-pressed", String(resultsView));
-  gamesCard.hidden = resultsView;
-  riskCard.hidden = predictionsView || resultsView;
+  mmWinnersViewButton.hidden = !isMbb;
+  mmWinnersViewButton.setAttribute("aria-pressed", String(mmWinnersView));
+  gamesCard.hidden = resultsView || mmWinnersView;
+  riskCard.hidden = predictionsView || resultsView || mmWinnersView;
   metricControls.hidden = false;
-  valueModeToggle.hidden = predictionsView || resultsView;
+  valueModeToggle.hidden = predictionsView || resultsView || mmWinnersView;
   columnVisibilityPanel.hidden = false;
-  teamControl.hidden = matchupView;
-  seasonControl.hidden = matchupView;
+  teamControl.hidden = matchupView || mmWinnersView;
+  seasonControl.hidden = matchupView || mmWinnersView;
   resultsWeekControl.hidden = !resultsView;
   resultsTeamControl.hidden = !resultsView;
   bettingViewToggle.hidden = false;
-  highPercentageToggle.hidden = resultsView || predictionsView;
+  highPercentageToggle.hidden = resultsView || predictionsView || mmWinnersView;
   cfbTeamFilterControl.hidden = currentLeague !== "CFB";
-  mbbTeamFilterControl.hidden = !isMbb;
-  teamLocationToggle.hidden = matchupView;
+  mbbTeamFilterControl.hidden = !isMbb || mmWinnersView;
+  teamLocationToggle.hidden = matchupView || mmWinnersView;
   seasonSelect.disabled = !matchupView && selectedTeam !== "";
   nflTab.setAttribute("aria-selected", String(currentLeague === "NFL"));
   cfbTab.setAttribute("aria-selected", String(currentLeague === "CFB"));
@@ -634,6 +646,19 @@ async function loadCurrentView() {
   }
 
   try {
+    if (view === "mm-winners") {
+      statusEl.textContent = "Loading MM Winners...";
+      const currentSeason = seasons[seasons.length - 1];
+      if (!Number.isInteger(currentSeason)) {
+        throw new Error("Current CBB season is unavailable.");
+      }
+      const full = await fetchMetrics(currentSeason, null, league);
+      if (version !== requestVersion || currentView !== view || currentLeague !== league) return;
+      metrics = marchMadnessCandidates(full.rows);
+      renderTable();
+      statusEl.textContent = `${metrics.length} CBB teams have top-50 offensive and defensive scoring ranks for ${formatSeasonLabel(currentSeason, league)}.`;
+      return;
+    }
     if (view === "results") {
       await loadMatchupResults(version, view, league);
       return;
@@ -892,6 +917,7 @@ function handleLeagueChange(league) {
   resultsWeek = RESULTS_LATEST_WEEK;
   resultsTeam = RESULTS_ALL_TEAMS;
   resultsGames = [];
+  if (currentView === "mm-winners") currentView = "percentages";
   if (league === "MBB") {
     currentView = "percentages";
     teamLocation = "overall";
@@ -990,6 +1016,9 @@ predictionsViewButton.addEventListener("click", () => {
 });
 resultsViewButton.addEventListener("click", () => {
   handleViewChange("results");
+});
+mmWinnersViewButton.addEventListener("click", () => {
+  handleViewChange("mm-winners");
 });
 resultsWeekFilter.addEventListener("change", () => {
   resultsWeek = resultsWeekFilter.value;
