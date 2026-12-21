@@ -1,10 +1,10 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401874411,Arizona State,Washington,DraftKings,-9.5,+4.5,+9.5,-4.5,-9.5,49.5,+160,+260,-192,-325,ok
-401874414,Liberty,New Mexico,DraftKings,3.0,-2.5,-3,+2.5,+3,44.5,-135,-162,+114,+136,ok
+401874411,Arizona State,Washington,DraftKings,-9.5,+4.5,+9.5,-4.5,-9.5,49.5,+160,+280,-192,-355,ok
+401874414,Liberty,New Mexico,DraftKings,3.0,-2.5,-3,+2.5,+3,43.5,-135,-162,+114,+136,ok
 401915245,Stanford,Oregon State,DraftKings,-1.5,+1.5,+1.5,-1.5,-1.5,64.5,+100,+105,-120,-125,ok
-401874419,Illinois,North Carolina,DraftKings,-6.5,+4,+6.5,-4,-6.5,47.5,+154,+205,-185,-250,ok
+401874419,Illinois,North Carolina,DraftKings,-6.5,+4,+6.5,-4,-6.5,47.5,+154,+195,-185,-238,ok
 401874418,James Madison,Pittsburgh,DraftKings,5.5,-2.5,-5.5,+2.5,+5.5,51.5,-135,-205,+114,+170,ok
-401874417,Virginia,Northwestern,DraftKings,-2.5,+1.5,+2.5,-1.5,-2.5,43.5,-110,+120,-110,-142,ok
+401874417,Virginia,Northwestern,DraftKings,-2.5,+1.5,+2.5,-1.5,-2.5,42.5,-110,+120,-110,-142,ok
 401874422,Minnesota,UCF,DraftKings,-3.0,+3.5,+3,-3.5,-3,41.5,+136,+136,-162,-162,ok
 401874423,Army,Virginia Tech,DraftKings,-2.5,+3.5,+2.5,-3.5,-2.5,49.5,+130,+110,-155,-130,ok
 401915453,Duke,Arizona,DraftKings,-5.5,+5.5,+5.5,-5.5,-5.5,51.5,+170,+180,-205,-218,ok
@@ -19,7 +19,7 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401874430,USC,Ole Miss,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,61.5,-115,-118,-105,-102,ok
 401874342,BYU,Georgia,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,49.5,+575,+600,-850,-900,ok
 401874431,Baylor,Missouri,DraftKings,-3.0,+7,+3,-7,-3,41.5,+225,+124,-278,-148,ok
-401874320,Iowa,Notre Dame,DraftKings,-9.5,+10,+9.5,-10,-9.5,43.5,+300,+300,-380,-380,ok
-401874432,Oklahoma,Wisconsin,DraftKings,3.0,-5.5,-3,+5.5,+3,37.5,-225,-166,+185,+140,ok
+401874320,Iowa,Notre Dame,DraftKings,-8.5,+10,+8.5,-10,-8.5,43.5,+300,+300,-380,-380,ok
+401874432,Oklahoma,Wisconsin,DraftKings,3.0,-5.5,-3,+5.5,+3,37.5,-225,-162,+185,+136,ok
 401874321,Texas,Wake Forest,DraftKings,3.0,-3.5,-3,+3.5,+3,51.5,-166,-166,+140,+140,ok
 401874395,Iowa State,LSU,DraftKings,-7.0,+6.5,+7,-6.5,-7,52.5,+200,+225,-245,-278,ok
