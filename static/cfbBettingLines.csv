@@ -1,10 +1,8 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401874414,Liberty,New Mexico,DraftKings,1.5,-2.5,-1.5,+2.5,+1.5,45.5,-135,-125,+114,+105,ok
-401915245,Stanford,Oregon State,DraftKings,-1.5,+1.5,+1.5,-1.5,-1.5,65.5,+100,+102,-120,-122,ok
-401874419,Illinois,North Carolina,DraftKings,-6.5,+4,+6.5,-4,-6.5,47.5,+154,+195,-185,-238,ok
-401874418,James Madison,Pittsburgh,DraftKings,4.5,-2.5,-4.5,+2.5,+4.5,51.5,-135,-198,+114,+164,ok
+401874419,Illinois,North Carolina,DraftKings,-6.5,+4,+6.5,-4,-6.5,47.5,+154,+205,-185,-250,ok
+401874418,James Madison,Pittsburgh,DraftKings,4.5,-2.5,-4.5,+2.5,+4.5,51.5,-135,-205,+114,+170,ok
 401874417,Virginia,Northwestern,DraftKings,-2.5,+1.5,+2.5,-1.5,-2.5,43.5,-110,+120,-110,-142,ok
-401874422,Minnesota,UCF,DraftKings,-3.0,+3.5,+3,-3.5,-3,41.5,+136,+136,-162,-162,ok
+401874422,Minnesota,UCF,DraftKings,-3.5,+3.5,+3.5,-3.5,-3.5,41.5,+136,+136,-162,-162,ok
 401874423,Army,Virginia Tech,DraftKings,-1.5,+3.5,+1.5,-3.5,-1.5,49.5,+130,+110,-155,-130,ok
 401915453,Duke,Arizona,DraftKings,-5.5,+5.5,+5.5,-5.5,-5.5,51.5,+170,+170,-205,-205,ok
 401874424,East Carolina,South Carolina,DraftKings,-14.5,+11.5,+14.5,-11.5,-14.5,46.5,+410,+470,-550,-650,ok
@@ -12,7 +10,7 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401874426,Houston,Oregon,DraftKings,-3.5,+4,+3.5,-4,-3.5,56.5,+154,+140,-185,-166,ok
 401874427,Louisville,Auburn,DraftKings,-7.5,+7,+7.5,-7,-7.5,50.5,+220,+220,-270,-270,ok
 401874428,Penn State,Kentucky,DraftKings,-3.0,+3,+3,-3,-3,45.5,+145,+130,-175,-155,ok
-401874429,Florida,Nebraska,DraftKings,3.0,-2.5,-3,+2.5,+3,47.5,-142,-148,+120,+124,ok
+401874429,Florida,Nebraska,DraftKings,3.0,-2.5,-3,+2.5,+3,46.5,-142,-148,+120,+124,ok
 401874299,Miami,Utah,DraftKings,1.5,-2.5,-1.5,+2.5,+1.5,59.5,-125,-120,+105,+100,ok
 401874396,SMU,UCLA,DraftKings,-4.5,+4.5,+4.5,-4.5,-4.5,49.5,+154,+164,-185,-198,ok
 401874430,USC,Ole Miss,DraftKings,1.5,-1.5,-1.5,+1.5,+1.5,61.5,-115,-118,-105,-102,ok
