@@ -1,7 +1,7 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401874419,Illinois,North Carolina,Draft Kings,-6.5,+4,+6.5,-4,-6.5,47.5,+154,+205,-185,-250,ok
-401874418,James Madison,Pittsburgh,Draft Kings,5.5,-2.5,-5.5,+2.5,+5.5,51.5,-135,-218,+114,+180,ok
-401874417,Virginia,Northwestern,Draft Kings,-2.5,+1.5,+2.5,-1.5,-2.5,42.5,-110,+120,-110,-142,ok
+401874419,Illinois,North Carolina,Draft Kings,-7.0,+4,+7,-4,-7,47.5,+154,+210,-185,-258,ok
+401874418,James Madison,Pittsburgh,Draft Kings,5.5,-2.5,-5.5,+2.5,+5.5,50.5,-135,-218,+114,+180,ok
+401874417,Virginia,Northwestern,Draft Kings,-2.5,+1.5,+2.5,-1.5,-2.5,42.5,-110,+114,-110,-135,ok
 401874422,Minnesota,UCF,Draft Kings,-3.5,+3.5,+3.5,-3.5,-3.5,41.5,+136,+136,-162,-162,ok
 401874423,Army,Virginia Tech,Draft Kings,-1.5,+3.5,+1.5,-3.5,-1.5,48.5,+130,+110,-155,-130,ok
 401915453,Duke,Arizona,Draft Kings,-5.5,+5.5,+5.5,-5.5,-5.5,51.5,+170,+180,-205,-218,ok
@@ -18,5 +18,5 @@ event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spr
 401874431,Baylor,Missouri,Draft Kings,-3.0,+7,+3,-7,-3,42.5,+225,+130,-278,-155,ok
 401874320,Iowa,Notre Dame,Draft Kings,-10.0,+10,+10,-10,-10,43.5,+300,+300,-380,-380,ok
 401874432,Oklahoma,Wisconsin,Draft Kings,3.0,-5.5,-3,+5.5,+3,37.5,-225,-155,+185,+130,ok
-401874321,Texas,Wake Forest,Draft Kings,3.0,-3.5,-3,+3.5,+3,51.5,-166,-166,+140,+140,ok
+401874321,Texas,Wake Forest,Draft Kings,3.0,-3.5,-3,+3.5,+3,50.5,-166,-166,+140,+140,ok
 401874395,Iowa State,LSU,Draft Kings,-7.0,+6.5,+7,-6.5,-7,52.5,+200,+225,-245,-278,ok
