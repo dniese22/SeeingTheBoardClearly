@@ -1,13 +1,11 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401874419,Illinois,North Carolina,DraftKings,-8.5,+4,+8.5,-4,-8.5,45.5,+154,+260,-185,-325,ok
-401874418,James Madison,Pittsburgh,DraftKings,11.5,-2.5,-11.5,+2.5,+11.5,47.5,-135,-425,+114,+330,ok
-401874417,Virginia,Northwestern,DraftKings,1.5,+1.5,-1.5,-1.5,+1.5,46.5,-110,-120,-110,+100,ok
-401874422,Minnesota,UCF,DraftKings,-3.5,+3.5,+3.5,-3.5,-3.5,41.5,+136,+154,-162,-185,ok
-401874423,Army,Virginia Tech,DraftKings,-1.5,+3.5,+1.5,-3.5,-1.5,45.5,+130,+105,-155,-125,ok
+401874419,Illinois,North Carolina,DraftKings,-9.5,+4,+9.5,-4,-9.5,45.5,+154,+285,-185,-360,ok
+401874422,Minnesota,UCF,DraftKings,-3.0,+3.5,+3,-3.5,-3,41.5,+136,+140,-162,-166,ok
+401874423,Army,Virginia Tech,DraftKings,-1.5,+3.5,+1.5,-3.5,-1.5,45.5,+130,+100,-155,-120,ok
 401915453,Duke,Arizona,DraftKings,-6.5,+5.5,+6.5,-5.5,-6.5,51.5,+170,+190,-205,-230,ok
 401874424,East Carolina,South Carolina,DraftKings,-15.5,+11.5,+15.5,-11.5,-15.5,46.5,+410,+470,-550,-650,ok
 401874425,Oklahoma State,Clemson,DraftKings,-2.5,-2.5,+2.5,+2.5,-2.5,51.5,-142,+114,+120,-135,ok
-401874426,Houston,Oregon,DraftKings,-3.0,+4,+3,-4,-3,58.5,+154,+140,-185,-166,ok
+401874426,Houston,Oregon,DraftKings,-3.0,+4,+3,-4,-3,59.5,+154,+140,-185,-166,ok
 401874427,Louisville,Auburn,DraftKings,-7.5,+7,+7.5,-7,-7.5,50.5,+220,+220,-270,-270,ok
 401874428,Penn State,Kentucky,DraftKings,-3.5,+3,+3.5,-3,-3.5,45.5,+145,+136,-175,-162,ok
 401874429,Florida,Nebraska,DraftKings,3.0,-2.5,-3,+2.5,+3,47.5,-142,-148,+120,+124,ok
