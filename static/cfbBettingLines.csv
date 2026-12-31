@@ -1,8 +1,7 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
 401874429,Florida,Nebraska,DraftKings,2.5,-2.5,-2.5,+2.5,+2.5,47.5,-142,-135,+120,+114,ok
-401874299,Miami,Utah,DraftKings,1.5,-2.5,-1.5,+2.5,+1.5,61.5,-125,-112,+105,-108,ok
-401874396,SMU,UCLA,DraftKings,-9.5,+4.5,+9.5,-4.5,-9.5,48.5,+154,+270,-185,-340,ok
-401874430,USC,Ole Miss,DraftKings,-3.5,-1.5,+3.5,+1.5,-3.5,68.5,-115,+145,-105,-175,ok
+401874396,SMU,UCLA,DraftKings,-10.0,+4.5,+10,-4.5,-10,48.5,+154,+280,-185,-355,ok
+401874430,USC,Ole Miss,DraftKings,-3.5,-1.5,+3.5,+1.5,-3.5,68.5,-115,+150,-105,-180,ok
 401874342,BYU,Georgia,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,49.5,+575,+600,-850,-900,ok
 401874431,Baylor,Missouri,DraftKings,-2.5,+7,+2.5,-7,-2.5,42.5,+225,+120,-278,-142,ok
 401874320,Iowa,Notre Dame,DraftKings,-10.0,+10,+10,-10,-10,43.5,+300,+310,-380,-395,ok
