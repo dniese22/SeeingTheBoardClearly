@@ -1,10 +1,1 @@
 event_id,away_team,home_team,provider,spread_line,away_spread_open_line,away_spread_close_line,home_spread_open_line,home_spread_close_line,total_line,away_moneyline_open,away_moneyline_close,home_moneyline_open,home_moneyline_close,fetch_status
-401874429,Florida,Nebraska,DraftKings,1.5,-2.5,-1.5,+2.5,+1.5,48.5,-142,-112,+120,-108,ok
-401874396,SMU,UCLA,DraftKings,-10.5,+4.5,+10.5,-4.5,-10.5,48.5,+154,+280,-185,-355,ok
-401874430,USC,Ole Miss,DraftKings,-7.5,-1.5,+7.5,+1.5,-7.5,70.5,-115,+235,-105,-290,ok
-401874342,BYU,Georgia,DraftKings,-17.5,+16.5,+17.5,-16.5,-17.5,49.5,+575,+600,-850,-900,ok
-401874431,Baylor,Missouri,DraftKings,-3.5,+7,+3.5,-7,-3.5,44.5,+225,+145,-278,-175,ok
-401874320,Iowa,Notre Dame,DraftKings,-10.5,+10,+10.5,-10,-10.5,43.5,+300,+310,-380,-395,ok
-401874432,Oklahoma,Wisconsin,DraftKings,2.5,-5.5,-2.5,+5.5,+2.5,38.5,-225,-135,+185,+114,ok
-401874321,Texas,Wake Forest,DraftKings,3.5,-3.5,-3.5,+3.5,+3.5,43.5,-166,-175,+140,+145,ok
-401874395,Iowa State,LSU,DraftKings,-7.0,+6.5,+7,-6.5,-7,52.5,+200,+225,-245,-278,ok
